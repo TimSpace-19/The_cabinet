@@ -26,6 +26,8 @@ async function start(): Promise<void> {
     scene: [DeskScene],
   });
   window.addEventListener('resize', () => game.scale.setZoom(fitZoom()));
+  // Development only: lets the browser console inspect the running game.
+  if (import.meta.env.DEV) (window as unknown as { game: Phaser.Game }).game = game;
 }
 
 void start();
