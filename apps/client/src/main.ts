@@ -3,6 +3,7 @@ import { VIEW_H, VIEW_W } from './config';
 import { DeskScene } from './scenes/DeskScene';
 import { FontTestScene } from './scenes/FontTestScene';
 import { loadFonts } from './ui/fonts';
+import { game as cabinet } from './game/game';
 
 /**
  * Largest whole-number zoom that fits the window, so every game pixel becomes an equal
@@ -15,6 +16,7 @@ function fitZoom(): number {
 
 async function start(): Promise<void> {
   await loadFonts();
+  const params = new URLSearchParams(location.search);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
@@ -25,11 +27,11 @@ async function start(): Promise<void> {
     roundPixels: true,
     scale: { mode: Phaser.Scale.NONE, zoom: fitZoom() },
     // ?fonts opens the font test screen instead of the desk.
-    scene: new URLSearchParams(location.search).has('fonts') ? [FontTestScene] : [DeskScene],
+    scene: params.has('fonts') ? [FontTestScene] : [DeskScene],
   });
   window.addEventListener('resize', () => game.scale.setZoom(fitZoom()));
-  // Development only: lets the browser console inspect the running game.
-  if (import.meta.env.DEV) (window as unknown as { game: Phaser.Game }).game = game;
+  // Development only: the browser console can inspect the engine (game) and the rules (cabinet).
+  if (import.meta.env.DEV) Object.assign(window, { game, cabinet });
 }
 
 void start();
