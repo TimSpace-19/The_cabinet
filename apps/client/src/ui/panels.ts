@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
+import type { Post } from '@cabinet/shared';
 import { MANAGEMENT, DIRTY_DEALS, ORDERS } from '../game/actions';
-import { POSTS } from '../game/content';
+import { ministryInfo } from '../game/content';
 import { shortDateLabel } from '../game/calendar';
-import type { Game, Minister } from '../game/game';
+import type { Game } from '../game/game';
 import { Sheet, textWidth, wrap } from './sheet';
 
 /**
@@ -48,8 +49,8 @@ export function phonePanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
     s.box(x, top, w, bottom - top, 'paperShade');
     const rows: { text: string; c: 'ink' | 'iron' | 'plum' | 'steel' }[] = [];
     for (const m of g.lines[line].messages) {
-      const who = m.who === 'sys' ? '' : `${m.who.toUpperCase()}: `;
-      const c = m.who === 'sys' ? 'plum' : m.who === 'You' ? 'steel' : 'ink';
+      const who = m.who === 'sys' ? '' : m.who === g.me ? 'YOU: ' : `${m.who.toUpperCase()}: `;
+      const c = m.who === 'sys' ? 'plum' : m.who === g.me ? 'steel' : 'ink';
       for (const r of wrap(who + m.text, w - 12).split('\n')) rows.push({ text: r, c });
     }
     const fit = Math.floor((bottom - top - 8) / 14);
@@ -72,9 +73,9 @@ export function phonePanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
 
 // ---------------------------------------------------------------- ministry management
 
-export function managementPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet {
+export function managementPanel(scene: Phaser.Scene, g: Game, onClose: Close, post: Post = g.myPost): Sheet {
   return new Sheet(scene, 460, 296, (s) => {
-    const m = MANAGEMENT[g.myPost];
+    const m = MANAGEMENT[post];
     s.text(12, 9, m.title, { role: 'heading' });
     s.rule(26);
     const hint = s.text(12, 34, m.hint, { c: 'iron', wrap: s.w - 24 });
@@ -118,7 +119,7 @@ function coupPage(s: Sheet, g: Game, y: number): void {
   const answers = g.coup?.answers ?? {};
   for (const m of g.otherMinisters) {
     const a = answers[m.name];
-    const p = POSTS[m.post];
+    const p = ministryInfo(m.ministry);
     s.text(12, y + 5, m.name.toUpperCase());
     s.text(70, y + 5, p.name, { c: 'iron' });
     s.text(200, y + 5, `${p.brings} +${p.power}`, { c: 'iron' });
@@ -135,8 +136,8 @@ function coupPage(s: Sheet, g: Game, y: number): void {
   y += 4;
   coupBar(s, g, y);
   y += 30;
-  const own = POSTS[g.myPost];
-  s.text(12, y, `Plus the real mood of the people, which nobody knows exactly. Your own ${own.brings} count +${own.power}${g.myRole === 'army' ? `, divisions in the capital +${g.ministries.army.divisions}` : ''}.`, { c: 'stone', wrap: s.w - 24 });
+  const own = ministryInfo(g.myMinistry);
+  s.text(12, y, `Plus the real mood of the people, which nobody knows exactly. Your own ${own.brings} count +${own.power}${g.sees('army') ? `, divisions in the capital +${g.ministries.army.divisions}` : ''}.`, { c: 'stone', wrap: s.w - 24 });
   const by = s.h - 34;
   if (g.coup?.weeks != null) {
     s.button(12, by, 300, 22, `COUNTDOWN RUNNING · ${g.coup.weeks} WEEKS`, () => {}, { disabled: true, align: 'center' });
@@ -171,7 +172,7 @@ function dealsPage(s: Sheet, g: Game, y: number): void {
       for (const t of [...targets].reverse()) {
         const bw = textWidth(t.name.toUpperCase()) + 12;
         bx -= bw + 4;
-        s.button(bx, y + 6, bw, 20, t.name.toUpperCase(), () => g.toast(runAndSave(g, () => d.run(g, t.name as Minister))), { shady: true, align: 'center' });
+        s.button(bx, y + 6, bw, 20, t.name.toUpperCase(), () => g.toast(runAndSave(g, () => d.run(g, t.name))), { shady: true, align: 'center' });
       }
     } else {
       s.button(12, y, s.w - 24, 32, d.name, () => g.toast(runAndSave(g, () => d.run(g))), { sub: d.effect, shady: d.shady, disabled });
@@ -199,8 +200,7 @@ function ledgerPage(s: Sheet, g: Game, y: number): void {
 
 export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet {
   return new Sheet(scene, 600, 290, (s) => {
-    const role = g.myRole;
-    const leader = role === 'leader', police = role === 'police';
+    const leader = g.isLeader, police = g.sees('police');
     s.text(12, 9, `STATE OF THE NATION · ${g.nation.toUpperCase()}`, { role: 'heading' });
     s.rule(26);
     s.text(12, 32, `${shortDateLabel(g.week)} · week ${g.week} of ${g.totalWeeks} · ${g.totalWeeks - g.week} weeks of the glorious era left`, { c: 'iron' });
@@ -233,14 +233,14 @@ export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
     left.row("Today's headline", p.propaganda.headline);
     left.head('REAL FIGURES');
     left.row('Real mood', police || leader ? `${p.police.realMood}%` : secret);
-    left.row('Tanks · in the capital', role === 'army' || leader ? `${p.army.tanks} · ${p.army.divisions} of 3` : secret);
-    left.row('Budget · inflation', role === 'treasury' || leader ? `${n(p.treasury.budget)} · ${p.treasury.inflation}%` : secret);
+    left.row('Tanks · in the capital', g.sees('army') || leader ? `${p.army.tanks} · ${p.army.divisions} of 3` : secret);
+    left.row('Budget · inflation', g.sees('treasury') || leader ? `${n(p.treasury.budget)} · ${p.treasury.inflation}%` : secret);
     left.row('Files · lines tapped', police ? `${p.police.files} · ${p.police.tapped}` : secret);
     left.row("Leader's capital", leader ? String(g.capital) : secret);
 
     const right = col(308, 280);
     right.head('YOU');
-    right.row('Your post', leader ? 'Great Leader' : POSTS[g.myPost].name);
+    right.row('Your post', leader ? 'Great Leader' : ministryInfo(g.myMinistry).name);
     right.row('Secret ledger', n(g.ledger) + (g.moneyAbroad ? ' · safe abroad' : ''));
     if (leader) {
       right.row('Days in power', String(g.daysInPower));
@@ -250,8 +250,8 @@ export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
       right.row("Leader's suspicion", `${g.suspicion}%${g.suspicion >= 85 ? ' · purge near' : ''}`, g.suspicion >= 60);
     }
     right.head('THE CABINET');
-    for (const name of ['Max', 'Anna', 'Lev', 'Ivo', 'You'] as const) {
-      if (name === 'You') continue;
+    for (const name of g.players) {
+      if (name === g.me) continue;
       const r = g.roles[name];
       const a = g.coup?.answers[name];
       const tags = [
@@ -259,7 +259,7 @@ export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
         g.files[name] ? 'file' : '',
         a === 'joins' || a === 'traitor' ? 'in your coup' : a === 'refused' ? 'refused' : '',
       ].filter(Boolean).join(' · ');
-      right.row(`${name} · ${r === 'leader' ? 'Great Leader' : POSTS[r].name}`, tags || '-');
+      right.row(`${name} · ${r === 'leader' ? 'Great Leader' : ministryInfo(r).name}`, tags || '-');
     }
     if (!leader) {
       right.head('COUP');

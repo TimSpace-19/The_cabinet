@@ -1,4 +1,4 @@
-import type { Post } from '../art/objects';
+import { MINISTRY_NAMES, MINISTRY_POSTS, type Ministry, type Post } from '@cabinet/shared';
 
 /**
  * Words and numbers of the single-player desk (milestone 3), taken from the HTML draft.
@@ -21,13 +21,17 @@ export const POSTS: Record<Post, PostInfo> = {
   propaganda: { name: 'Propaganda', title: 'Minister of Propaganda', brings: 'public opinion', power: 2 },
 };
 
-export const NATIONS = [
-  "People's Republic of Kolmia",
-  'Glorious Empire of Vostrania',
-  'United Provinces of Zemblaria',
-  'Most Democratic Republic of Ostrovia',
-  'Eternal Sultanate of Grand Pevnia',
-];
+/** A ministry's name, title and coup power; merged ministries add up their posts. */
+export function ministryInfo(m: Ministry): PostInfo {
+  const posts = MINISTRY_POSTS[m];
+  if (posts.length === 1) return POSTS[posts[0]];
+  return {
+    name: MINISTRY_NAMES[m],
+    title: `Minister of ${MINISTRY_NAMES[m]}`,
+    brings: posts.map((p) => POSTS[p].brings).join(' and '),
+    power: posts.reduce((sum, p) => sum + POSTS[p].power, 0),
+  };
+}
 
 export interface StampChoice {
   label: string;
@@ -110,25 +114,30 @@ export interface PhoneLine {
 /** Index of the conspiracy group in the phone's lines. */
 export const PARTY_LINE = 3;
 
-export function startingLines(): PhoneLine[] {
+/**
+ * The phone lines at the start, with the real names: the cabinet line, a private line from
+ * another minister, an unknown number and the conspiracy group.
+ */
+export function startingLines(others: string[], leader: string): PhoneLine[] {
+  const [a = leader, b = a, c = b] = others;
   return [
     {
       name: 'CABINET LINE', kind: 'public · everyone', messages: [
-        { who: 'Anna', text: 'Budget meeting moved to Tuesday. Sorry, to Leaderday.' },
-        { who: 'Ivo', text: 'I am watching all of you. Lovingly.' },
+        { who: a, text: 'Budget meeting moved to Tuesday. Sorry, to Leaderday.' },
+        { who: leader, text: 'I am watching all of you. Lovingly.' },
       ],
     },
     {
-      name: 'MAX', kind: 'private', messages: [
-        { who: 'Max', text: 'Are you free tonight?' },
-        { who: 'Max', text: 'I have files. You have tanks.' },
+      name: b, kind: 'private', messages: [
+        { who: b, text: 'Are you free tonight?' },
+        { who: b, text: 'I have files. You have tanks.' },
       ],
     },
     { name: 'UNKNOWN NUMBER', kind: 'private · untraced', messages: [{ who: '???', text: 'We need to talk. Not on this line.' }] },
     {
       name: '"BIRTHDAY PARTY"', kind: 'group · conspiracy', messages: [
-        { who: 'Lev', text: 'The cake needs 2 more ingredients.' },
-        { who: 'Anna', text: 'I can bring the money. Who brings the tanks?' },
+        { who: c, text: 'The cake needs 2 more ingredients.' },
+        { who: a, text: 'I can bring the money. Who brings the tanks?' },
       ],
     },
   ];

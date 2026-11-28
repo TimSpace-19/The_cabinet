@@ -1,5 +1,5 @@
-import type { Post } from '../art/objects';
-import { NATIONS, PARTY_LINE, POSTS, REPORTS, startingLines, type PhoneLine, type ReportCard, type StampChoice } from './content';
+import { DEFAULT_LOOK, MINISTRY_POSTS, NATIONS, randomLook, type EraYears, type LeaderLook, type Ministry, type Post, type Role } from '@cabinet/shared';
+import { PARTY_LINE, REPORTS, ministryInfo, startingLines, type PhoneLine, type ReportCard, type StampChoice } from './content';
 import { weeksInEra } from './calendar';
 
 /**
@@ -7,7 +7,7 @@ import { weeksInEra } from './calendar';
  * these rules to the server; the desk only reads the state and calls the methods here.
  */
 
-export type Role = Post | 'leader';
+export type { Role };
 /** How another minister answered your coup invitation. */
 export type Answer = 'thinking' | 'joins' | 'traitor' | 'refused';
 
@@ -27,9 +27,28 @@ export interface LedgerEntry {
   amount: number;
 }
 
-export const PLAYERS = ['You', 'Max', 'Anna', 'Lev', 'Ivo'] as const;
-export type Player = (typeof PLAYERS)[number];
-export type Minister = Exclude<Player, 'You'>;
+/** Who sits at the table when the game starts: from the server's draw, or the test cast. */
+export interface Setup {
+  nation: string;
+  eraYears: EraYears;
+  /** Your own name. */
+  me: string;
+  players: { name: string; role: Role; look: LeaderLook }[];
+}
+
+/** The single-player cast used when the desk opens without a room (?desk). */
+export const TEST_SETUP: Setup = {
+  nation: NATIONS[0],
+  eraYears: 6,
+  me: 'YOU',
+  players: [
+    { name: 'YOU', role: 'army', look: DEFAULT_LOOK },
+    { name: 'MAX', role: 'police', look: randomLook() },
+    { name: 'ANNA', role: 'treasury', look: randomLook() },
+    { name: 'LEV', role: 'propaganda', look: randomLook() },
+    { name: 'IVO', role: 'leader', look: DEFAULT_LOOK },
+  ],
+};
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
@@ -39,7 +58,7 @@ type Listener = () => void;
 export class Game {
   nation = NATIONS[0];
   week = 162;
-  readonly totalWeeks = weeksInEra(6);
+  totalWeeks = weeksInEra(6);
   capital = 12;
   ledger = 1240;
   /** Money moved abroad is safe from confiscation. */
@@ -51,10 +70,15 @@ export class Game {
   campWeeks = 0;
   campReason = '';
 
-  roles: Record<Player, Role> = { You: 'army', Max: 'police', Anna: 'treasury', Lev: 'propaganda', Ivo: 'leader' };
+  /** Your own name. */
+  me = 'YOU';
+  /** Every player's name, in seating order. */
+  players: string[] = [];
+  roles: Record<string, Role> = {};
+  looks: Record<string, LeaderLook> = {};
   /** true = owes you a favour; 'forced' = blackmailed. */
-  favours: Partial<Record<Player, true | 'forced'>> = {};
-  files: Partial<Record<Player, true>> = {};
+  favours: Record<string, true | 'forced'> = {};
+  files: Record<string, true> = {};
   coup: Coup | null = null;
   /** Leader orders used before: the next one costs double (paranoia tax). */
   usedOrders = new Set<string>();
@@ -67,7 +91,7 @@ export class Game {
   };
 
   reports: Report[] = REPORTS.map((r, i) => ({ ...r, number: 4471 + i }));
-  lines: PhoneLine[] = startingLines();
+  lines: PhoneLine[] = [];
   /** Unread messages per phone line. */
   unread: number[] = [0, 2, 1, 0];
   log: LedgerEntry[] = [
@@ -103,34 +127,89 @@ export class Game {
 
   // ------------------------------------------------------------ who is who
 
+  constructor(setup: Setup = TEST_SETUP) {
+    this.configure(setup);
+  }
+
+  /**
+   * Seats the players. Called once the Leader has been drawn; `fresh` starts the era at week
+   * 0 with an empty ledger (the single-player test desk keeps the draft's mid-game numbers).
+   */
+  configure(setup: Setup, fresh = false): void {
+    this.nation = setup.nation;
+    this.totalWeeks = weeksInEra(setup.eraYears);
+    if (fresh) {
+      this.week = 0;
+      this.ledger = 0;
+      this.log = [];
+      this.traces = 0;
+      this.suspicion = 20;
+      this.daysInPower = 0;
+      this.capital = 5;
+      this.campWeeks = 0;
+      this.reports = REPORTS.slice(0, 3).map((r, i) => ({ ...r, due: r.due + 4, number: 4401 + i }));
+    }
+    this.me = setup.me;
+    this.players = setup.players.map((p) => p.name);
+    this.roles = Object.fromEntries(setup.players.map((p) => [p.name, p.role]));
+    this.looks = Object.fromEntries(setup.players.map((p) => [p.name, p.look]));
+    this.favours = {};
+    this.files = {};
+    this.coup = null;
+    const others = this.otherMinisters.map((m) => m.name);
+    this.lines = startingLines(others, this.leaderName);
+    this.unread = this.lines.map((l) => l.messages.length);
+    this.unread[0] = 0;
+    this.changed();
+  }
+
   get myRole(): Role {
-    return this.roles.You;
+    return this.roles[this.me];
   }
 
   get isLeader(): boolean {
-    return this.roles.You === 'leader';
+    return this.myRole === 'leader';
   }
 
   /** Your ministry, or the Army as a stand-in while you rule. */
-  get myPost(): Post {
-    return this.isLeader ? 'army' : (this.roles.You as Post);
+  get myMinistry(): Ministry {
+    return this.isLeader ? 'army' : (this.myRole as Ministry);
   }
 
-  get leaderName(): Player {
-    return PLAYERS.find((p) => this.roles[p] === 'leader')!;
+  /** The posts you run (two when ministries are merged). */
+  get myPosts(): Post[] {
+    return this.isLeader ? [] : MINISTRY_POSTS[this.myMinistry];
+  }
+
+  /** Your first post: the one reports are addressed to. */
+  get myPost(): Post {
+    return MINISTRY_POSTS[this.myMinistry][0];
+  }
+
+  /** Whether your post lets you see a classified number (the Leader sees most). */
+  sees(post: Post): boolean {
+    return this.myPosts.includes(post);
+  }
+
+  get leaderName(): string {
+    return this.players.find((p) => this.roles[p] === 'leader') ?? this.me;
+  }
+
+  get leaderLook(): LeaderLook {
+    return this.looks[this.leaderName] ?? DEFAULT_LOOK;
   }
 
   /** The other ministers (not you, not the Leader). */
-  get otherMinisters(): { name: Minister; post: Post }[] {
-    return PLAYERS.filter((p): p is Minister => p !== 'You' && this.roles[p] !== 'leader').map((name) => ({ name, post: this.roles[name] as Post }));
+  get otherMinisters(): { name: string; ministry: Ministry }[] {
+    return this.players.filter((p) => p !== this.me && this.roles[p] !== 'leader').map((name) => ({ name, ministry: this.roles[name] as Ministry }));
   }
 
-  /** Development switch (keys 1-4 and L): take another post; whoever held it gets yours. */
+  /** Development switch (keys 1-4 and L, single player only): take another post; whoever held it gets yours. */
   becomeRole(role: Role): void {
-    const holder = PLAYERS.find((p) => p !== 'You' && this.roles[p] === role);
-    if (holder) this.roles[holder] = this.roles.You;
-    this.roles.You = role;
-    if (!PLAYERS.some((p) => this.roles[p] === 'leader')) this.roles.Ivo = 'leader';
+    const holder = this.players.find((p) => p !== this.me && this.roles[p] === role);
+    if (!holder) return;
+    this.roles[holder] = this.myRole;
+    this.roles[this.me] = role;
     this.coup = null;
     this.changed();
   }
@@ -152,7 +231,7 @@ export class Game {
 
   say(line: number, who: string, text: string): void {
     this.lines[line].messages.push({ who, text });
-    if (who !== 'You' && who !== 'sys') this.unread[line]++;
+    if (who !== this.me && who !== 'sys') this.unread[line]++;
   }
 
   // ------------------------------------------------------------ clock
@@ -230,7 +309,7 @@ export class Game {
   // ------------------------------------------------------------ phone
 
   send(line: number, text: string): void {
-    this.lines[line].messages.push({ who: 'You', text });
+    this.lines[line].messages.push({ who: this.me, text });
     if (Math.random() < 0.4) this.lines[line].messages.push({ who: 'sys', text: '· click · the line crackles ·' });
     this.changed();
   }
@@ -241,17 +320,17 @@ export class Game {
   coupNumbers(): { strength: number; defence: number } {
     const answers = this.coup?.answers ?? {};
     const joined = (p: string) => answers[p] === 'joins' || answers[p] === 'traitor';
-    let strength = this.isLeader ? 0 : POSTS[this.myPost].power;
-    if (this.myRole === 'army') strength += this.ministries.army.divisions;
-    for (const m of this.otherMinisters) if (joined(m.name)) strength += POSTS[m.post].power;
+    let strength = this.isLeader ? 0 : ministryInfo(this.myMinistry).power;
+    if (this.sees('army')) strength += this.ministries.army.divisions;
+    for (const m of this.otherMinisters) if (joined(m.name)) strength += ministryInfo(m.ministry).power;
     const loyal = this.otherMinisters.filter((m) => !joined(m.name)).length;
     return { strength, defence: 4 + loyal + Math.round(this.suspicion / 20) };
   }
 
-  invite(name: Minister): void {
+  invite(name: string): void {
     this.coup ??= { answers: {}, weeks: null };
     this.coup.answers[name] = 'thinking';
-    this.say(PARTY_LINE, 'You', `${name}, you are invited to a birthday party.`);
+    this.say(PARTY_LINE, this.me, `${name}, you are invited to a birthday party.`);
     this.changed();
     setTimeout(() => {
       if (!this.coup || this.coup.answers[name] !== 'thinking') return;
@@ -271,7 +350,7 @@ export class Game {
   startCountdown(): void {
     this.coup ??= { answers: {}, weeks: null };
     this.coup.weeks = 6;
-    this.say(PARTY_LINE, 'You', 'The party starts in 6 weeks. Bring presents.');
+    this.say(PARTY_LINE, this.me, 'The party starts in 6 weeks. Bring presents.');
     this.toast('The countdown has started. Act normal');
     this.changed();
   }
@@ -289,8 +368,8 @@ export class Game {
     this.coup = null;
     if (!traitor && strength + mood > defence) {
       const old = this.leaderName;
-      this.roles[old] = this.roles.You;
-      this.roles.You = 'leader';
+      this.roles[old] = this.myRole;
+      this.roles[this.me] = 'leader';
       this.daysInPower = 0;
       this.ministries.propaganda.election += 40;
       this.toast(`The palace is yours. Your election result: ${this.ministries.propaganda.election}%`);

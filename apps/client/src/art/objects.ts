@@ -9,7 +9,9 @@ import type { Colour } from './palette';
  * object's name, so a hand-drawn PNG can replace it later) plus sharp pixel-text labels.
  */
 
-export type Post = 'army' | 'police' | 'treasury' | 'propaganda';
+export type { Post } from '@cabinet/shared';
+import type { LeaderLook, Post } from '@cabinet/shared';
+import { DEFAULT_LOOK, drawLeader } from './leader';
 
 export interface Theme {
   leader: boolean;
@@ -69,15 +71,6 @@ function sheet(p: Painter, x: number, y: number, w: number, h: number, fill: Col
   p.panel(x, y, w, h, fill).grain(x + 2, y + 2, w - 4, h - 4, 'paperShade', 0.035, seed);
 }
 
-/** A dark figure with a peaked cap and medals: the Great Leader, faceless. */
-function silhouette(p: Painter, x: number, y: number, c: Colour, trim: Colour, sash: Colour): void {
-  p.rect(x + 15, y, 26, 11, c).rect(x + 11, y + 9, 34, 5, c).rect(x + 25, y + 3, 6, 5, trim);
-  p.ellipse(x + 28, y + 25, 12, 14, c).rect(x + 23, y + 35, 10, 6, c);
-  p.rect(x + 6, y + 39, 44, 4, c).rect(x + 2, y + 42, 52, 28, c);
-  for (const [mx, my] of [[12, 47], [18, 47], [12, 53], [18, 53], [42, 47]] as const) p.rect(x + mx, y + my, 4, 4, trim).px(x + mx + 3, y + my + 3, 'goldDark');
-  p.rect(x + 33, y + 42, 4, 28, sash);
-}
-
 // ---------------------------------------------------------------- wall
 
 export function poster(scene: Phaser.Scene): Phaser.GameObjects.Container {
@@ -94,11 +87,13 @@ export function poster(scene: Phaser.Scene): Phaser.GameObjects.Container {
   ]);
 }
 
-export function portrait(scene: Phaser.Scene): Phaser.GameObjects.Container {
+/** The current Great Leader's official portrait, with the face that player designed. */
+export function portrait(scene: Phaser.Scene, look: LeaderLook = DEFAULT_LOOK): Phaser.GameObjects.Container {
   return make(scene, 'portrait', 92, 110, (p) => {
     p.panel(0, 0, 92, 110, 'gold').panel(5, 5, 82, 100, 'goldDark', { bevel: false });
     p.rect(9, 9, 74, 74, 'velvet').hatch(9, 9, 74, 74, 'ink', 6);
-    silhouette(p, 18, 13, 'ink', 'gold', 'red');
+    drawLeader(p, 18, 11, look);
+    p.rect(9, 82, 74, 1, 'goldDark');
     p.panel(18, 89, 56, 16, 'goldDark');
   }, [{ x: 46, y: 92, s: '146%', c: 'paper', align: 'center' }]);
 }
@@ -308,7 +303,8 @@ const MACHINES: Record<Post, (scene: Phaser.Scene) => Phaser.GameObjects.Contain
 
 // ---------------------------------------------------------------- the Great Leader only
 
-export function mirror(scene: Phaser.Scene): Phaser.GameObjects.Container {
+/** The Leader's mirror: shows your own face as you designed it. */
+export function mirror(scene: Phaser.Scene, look: LeaderLook = DEFAULT_LOOK): Phaser.GameObjects.Container {
   return make(scene, 'mirror', 92, 112, (p) => {
     p.ellipse(46, 52, 45, 52, 'ink').ellipse(46, 52, 44, 51, 'gold').ring(46, 52, 39, 46, 'goldDark', 2);
     for (let i = 0; i < 12; i++) {
@@ -316,7 +312,7 @@ export function mirror(scene: Phaser.Scene): Phaser.GameObjects.Container {
       p.disc(46 + Math.cos(a) * 41, 52 + Math.sin(a) * 48, 2, 'paper');
     }
     p.ellipse(46, 52, 35, 42, 'steel').ellipse(46, 50, 30, 37, 'paperShade').hatch(16, 14, 60, 76, 'paper', 7);
-    silhouette(p, 18, 20, 'stone', 'gold', 'velvet');
+    drawLeader(p, 18, 18, look);
     p.panel(14, 94, 64, 17, 'goldDark');
   }, [{ x: 46, y: 97, s: 'BELOVED', c: 'paper', align: 'center' }]);
 }

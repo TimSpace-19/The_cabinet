@@ -1,0 +1,21 @@
+{
+  "name": "@cabinet/server",
+  "private": true,
+  "type": "module",
+  "description": "The multiplayer server: rooms, lobby and (from milestone 5) the rules",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cabinet/shared": "workspace:*",
+    "@colyseus/core": "0.18.30",
+    "@colyseus/ws-transport": "0.18.5"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

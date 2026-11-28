@@ -18,7 +18,7 @@ everything from the first session, including the exact milestone-3 rules from th
   every object redrawn with bevelled panels, paper grain and hatching.
 - The first clickable HTML draft (`draft/index.html`) shows the intended behaviour of every
   object; milestone 3 rebuilt it in the real game.
-- **Milestone 3** (built, waiting for the user's OK, **not committed**): the single-player desk.
+- **Milestone 3** (c885677): the single-player desk.
   - Rules without drawing in `src/game/`: `game.ts` (the `Game` state, clock, reports,
     coup, labour camp, capital; one shared `game` instance), `content.ts` (posts, reports,
     phone lines), `actions.ts` (management actions per ministry, dirty deals, Leader orders).
@@ -37,6 +37,24 @@ everything from the first session, including the exact milestone-3 rules from th
   - In dev builds the console has `cabinet` (the game state) besides `game` (Phaser), e.g.
     `cabinet.sendToCamp('Test', 2); cabinet.changed()`.
 
+- **Milestone 4** (built, waiting for the user's OK, **not committed**): server and lobby.
+  - `packages/shared`: posts, merged ministries (`force`, `wealth`), `ministriesFor(players)`,
+    portrait parts (`LOOK_PARTS`, `cleanLook`), room messages and `RoomView`.
+  - `apps/server`: Node + `@colyseus/core` 0.18 + `@colyseus/ws-transport` (not the `colyseus`
+    bundle: it pulls a git dependency that pnpm's supply-chain check blocks). `CabinetRoom`:
+    4-letter codes, host (passes on if the host leaves), nation and length (host only),
+    portraits, 3-5 players, draw, lock after the draw, seat kept 60 s after a dropped
+    connection, development-only test players. Port 2567 (`CABINET_PORT` to change it).
+  - Client: `src/net.ts` (connection, reconnect token per browser tab), `LobbyScene` (forms
+    146-A apply, 146-B cabinet, 146-C portrait; draw animation; invite link `?room=CODE`).
+    The lobby is the start screen; `?desk` opens the single-player desk.
+  - `Game` now takes real players: `configure(setup, fresh)` with names, roles and looks;
+    merged ministries run both machines (crowded desk, layout A). Portraits and the mirror
+    show the current Leader's own face (`src/art/leader.ts`, `drawLeader`).
+  - Tested in two browser tabs plus test players: create, join by link, host-only changes,
+    portrait, draw (5 players), each desk with its real post, reload mid-game returns to the
+    desk, 3-player Force desk.
+
 ## Decisions the user made
 
 - Visual reference is Papers, Please (crisp pixel fonts, readable documents, outlines,
@@ -51,6 +69,10 @@ everything from the first session, including the exact milestone-3 rules from th
 - Milestone 3 follows the draft's rules only; the extra ideas (quick phone buttons, Leader
   fatigue) wait until multiplayer shows whether they are needed.
 - Work style: whenever something is unclear, ask the user instead of guessing.
+- Lobby look (test screen, 28 Nov): **A, registration forms on the desk**.
+- Merged desks (test screen): **A, crowded desk** with both machines, the second on top.
+- Portrait: **the bigger set** (cap, hair, moustache/beard, glasses, uniform, sash, medals),
+  approved on the `?portraits` test screen.
 - Ask the user before building something new or choosing between options; show options
   on a test screen when it is visual.
 - Commit only when the user says so. GitHub: github.com/TimSpace-19/The_cabinet (remote
@@ -59,9 +81,10 @@ everything from the first session, including the exact milestone-3 rules from th
 
 ## Next
 
-1. The user tries milestone 3 and gives an OK (or changes); then commit when they say so.
-2. Milestone 4: server and lobby (Colyseus, room codes, nation name, game length, portrait,
-   drawing the Leader, ministries for 3-5 players). Ask before starting.
+1. The user tries milestone 4 (`pnpm.cmd dev`, then two browser tabs) and gives an OK; commit
+   when they say so.
+2. Milestone 5: real multiplayer rules on the server (clock, reports, chat between players,
+   traces and suspicion, Leader orders hitting players, real coups, labour camp, end of game).
 
 ## Setup on the Windows PC (28 Nov 2026)
 
@@ -74,9 +97,9 @@ everything from the first session, including the exact milestone-3 rules from th
 
 - The browser console in the preview pane sometimes shows an old "reading 'resolution'"
   error from an earlier reload; a fresh load and switching desks show no errors.
-- Nation name and era length are fixed in `game.ts` until the lobby (milestone 4).
-- The other ministers (Max, Anna, Lev, Ivo) are not players yet: coup answers are random
-  (draft odds), their chat lines are fixed. Milestone 5 replaces this with real players.
+- After the draw each browser still runs the desk rules on its own (milestone 5 moves them to
+  the server): chat is not shared, coup answers are random, a reload restarts the local week.
+- Background browser tabs pause the draw animation until they are shown again.
 - Leader orders (audit, purge...) only show a message; they hit real players in milestone 5.
 - Typed chat only takes characters the font has (Latin); other keyboards fall back to a
   system font for now.

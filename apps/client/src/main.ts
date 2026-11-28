@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from './config';
 import { DeskScene } from './scenes/DeskScene';
+import { LobbyScene } from './scenes/LobbyScene';
 import { FontTestScene } from './scenes/FontTestScene';
+import { PortraitTestScene } from './scenes/PortraitTestScene';
 import { loadFonts } from './ui/fonts';
 import { game as cabinet } from './game/game';
 
@@ -26,8 +28,9 @@ async function start(): Promise<void> {
     pixelArt: true,
     roundPixels: true,
     scale: { mode: Phaser.Scale.NONE, zoom: fitZoom() },
-    // ?fonts opens the font test screen instead of the desk.
-    scene: params.has('fonts') ? [FontTestScene] : [DeskScene],
+    // The lobby comes first. ?desk opens the single-player desk; ?fonts and ?portraits
+    // open test screens.
+    scene: params.has('fonts') ? [FontTestScene] : params.has('portraits') ? [PortraitTestScene] : params.has('desk') ? [DeskScene] : [LobbyScene, DeskScene],
   });
   window.addEventListener('resize', () => game.scale.setZoom(fitZoom()));
   // Development only: the browser console can inspect the engine (game) and the rules (cabinet).

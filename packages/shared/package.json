@@ -1,0 +1,13 @@
+{
+  "name": "@cabinet/shared",
+  "private": true,
+  "type": "module",
+  "description": "Types and rules that the client and the server must agree on",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

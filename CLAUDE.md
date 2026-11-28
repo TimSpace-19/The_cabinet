@@ -28,5 +28,9 @@ docs/DESIGN.md: the rules. docs/PLAN-V1.md: milestones for version 1.
 
 ## Commands
 
-- `pnpm dev`: the client at http://localhost:5173 (`.claude/launch.json` has it as "client").
+- `pnpm dev`: the client at http://localhost:5173 and the server at ws://localhost:2567.
+  For the browser pane, `.claude/launch.json` has them as two entries, "client" and "server"
+  (starting both through one `pnpm -r --parallel` hangs Vite inside the pane).
+- The pane's stop leaves node processes running: before restarting, stop this project's
+  leftover `node` processes (ports 5173 and 2567) or the server fails with EADDRINUSE.
 - `pnpm typecheck`, `pnpm build`.

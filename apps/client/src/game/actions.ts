@@ -1,6 +1,6 @@
-import type { Post } from '../art/objects';
+import type { Post } from '@cabinet/shared';
 import { PARTY_LINE } from './content';
-import type { Game, Minister } from './game';
+import type { Game } from './game';
 
 /**
  * Everything you can do from the ministry machine, the drawer and the capital seal.
@@ -14,7 +14,7 @@ export interface Action {
   shady: boolean;
   /** Actions with a target ask which minister first. */
   target?: boolean;
-  run: (g: Game, target?: Minister) => string;
+  run: (g: Game, target?: string) => string;
 }
 
 export interface Management {

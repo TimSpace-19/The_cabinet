@@ -3,7 +3,7 @@ import { VIEW_H, VIEW_W } from '../config';
 import { label } from '../art/objects';
 import { paintTexture } from '../art/painter';
 import { hex, type Colour } from '../art/palette';
-import { POSTS } from '../game/content';
+import { ministryInfo } from '../game/content';
 import type { Game, Report } from '../game/game';
 import { wrap } from './sheet';
 
@@ -88,7 +88,7 @@ export class ReportView {
     } else {
       add(12, 8, `REPORT ${r.number}`, 'ink', { role: 'heading' });
       add(PAPER_W - 12, 8, `${r.due} WEEK${r.due === 1 ? '' : 'S'} LEFT`, r.due <= 1 ? 'red' : 'iron', { align: 'right' });
-      const to = this.g.isLeader ? 'the Great Leader' : POSTS[this.g.myPost].title;
+      const to = this.g.isLeader ? 'the Great Leader' : ministryInfo(this.g.myMinistry).title;
       const meta = add(12, 36, wrap(`${this.g.nation}\nFrom: ${r.from}\nTo: ${to}`, PAPER_W - 24), 'iron');
       const body = add(12, Math.round(36 + meta.height + 4), wrap(r.body, PAPER_W - 24));
       if (r.note) add(12, Math.round(body.y + body.height + 10), wrap(r.note, PAPER_W - 24), 'plum');

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { MINISTRY_POSTS, type Ministry } from '@cabinet/shared';
 import { VIEW_H, VIEW_W, WEEK_MS } from '../config';
 import { paintTexture } from '../art/painter';
 import { hex } from '../art/palette';
@@ -24,7 +25,10 @@ const POST_NAMES: Record<Post, { plate: string; manage: string }> = {
   propaganda: { plate: 'PROPAGANDA', manage: 'Propaganda management' },
 };
 
-/** Development keys: take another post (1-4) or become the Great Leader (L). */
+/** Merged ministries (3-4 players) share one crowded desk with both machines. */
+const MERGED_PLATES: Partial<Record<Ministry, string>> = { force: 'FORCE', wealth: 'WEALTH' };
+
+/** Development keys, single player only: take another post (1-4) or become the Great Leader (L). */
 const ROLE_KEYS: Record<string, Role> = { ONE: 'army', TWO: 'police', THREE: 'treasury', FOUR: 'propaganda', L: 'leader' };
 
 /** Anything open over the desk: a panel (style A) or the report view (style C). */
@@ -48,8 +52,15 @@ export class DeskScene extends Phaser.Scene {
   private live: { reports?: Phaser.GameObjects.Container; reportBadge?: Phaser.GameObjects.Container; timer?: Phaser.GameObjects.Container; phoneBadge?: Phaser.GameObjects.Container; seal?: Phaser.GameObjects.Container } = {};
   private refreshQueued = false;
 
+  /** True when the desk belongs to a room game (the development keys are off then). */
+  private online = false;
+
   constructor() {
     super('desk');
+  }
+
+  init(data?: { online?: boolean }): void {
+    if (data?.online !== undefined) this.online = data.online;
   }
 
   create(): void {
@@ -63,14 +74,14 @@ export class DeskScene extends Phaser.Scene {
     this.add.image(0, 0, `room-${leader ? 'leader' : 'minister'}`).setOrigin(0);
 
     if (leader) this.buildLeaderDesk();
-    else this.buildMinisterDesk(this.view as Post);
+    else this.buildMinisterDesk(this.view as Ministry);
 
     this.add.image(0, 0, 'vignette').setOrigin(0);
     this.buildHud(leader);
     this.tooltip = this.add.container(0, 0).setDepth(100).setVisible(false);
     this.toastBox = this.add.container(VIEW_W / 2, VIEW_H - 20).setDepth(100).setVisible(false);
 
-    for (const [key, role] of Object.entries(ROLE_KEYS)) {
+    for (const [key, role] of Object.entries(this.online ? {} : ROLE_KEYS)) {
       this.input.keyboard?.on(`keydown-${key}`, () => {
         if (!this.overlay && g.campWeeks === 0) g.becomeRole(role);
       });
@@ -89,21 +100,31 @@ export class DeskScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ layouts
 
-  private buildMinisterDesk(post: Post): void {
+  private buildMinisterDesk(ministry: Ministry): void {
     this.place(O.poster(this), 50, 30, 'Propaganda poster', () => this.toast('Applause is mandatory. And voluntary.'));
     this.place(O.wallChart(this, false), 172, 32, 'State of the nation', () => this.open((close) => statsPanel(this, game, close)));
-    this.place(O.portrait(this), 286, 26, 'Portrait of the Great Leader', () => this.toast(`Official mood of the people: ${game.ministries.propaganda.mood}% delighted`));
+    this.place(O.portrait(this, game.leaderLook), 286, 26, `Portrait of the Great Leader ${game.leaderName}`, () => this.toast(`Official mood of the people: ${game.ministries.propaganda.mood}% delighted`));
     this.place(O.windowView(this, false), 494, 30, 'Window', () => this.toast('The capital sleeps. Or pretends to.'));
     this.buildSharedDesk(false);
-    const manage = () => this.open((close) => managementPanel(this, game, close));
-    this.place(O.machine(this, post), 236, 162, POST_NAMES[post].manage, manage);
-    this.place(O.nameplate(this, false, 'MINISTER OF', POST_NAMES[post].plate), 440, 284, POST_NAMES[post].manage, manage);
+    const manage = (p: Post) => () => this.open((close) => managementPanel(this, game, close, p));
+    const posts = MINISTRY_POSTS[ministry];
+    if (posts.length === 1) {
+      const post = posts[0];
+      this.place(O.machine(this, post), 236, 162, POST_NAMES[post].manage, manage(post));
+      this.place(O.nameplate(this, false, 'MINISTER OF', POST_NAMES[post].plate), 440, 284, POST_NAMES[post].manage, manage(post));
+      return;
+    }
+    // A crowded desk: the second machine sits on top of the first, lower and to the right.
+    const [first, second] = posts;
+    this.place(O.machine(this, first), 214, 156, POST_NAMES[first].manage, manage(first));
+    this.place(O.machine(this, second), 266, 214, POST_NAMES[second].manage, manage(second));
+    this.place(O.nameplate(this, false, 'MINISTER OF', MERGED_PLATES[ministry] ?? ''), 440, 284, 'Nameplate', () => this.toast('Two ministries, one desk, one salary.'));
   }
 
   private buildLeaderDesk(): void {
     this.place(O.medalBoard(this), 48, 30, 'Medal board', () => this.toast('Medal 41 is being made: for wearing 40 medals'));
     this.place(O.wallChart(this, true), 172, 32, 'State of the nation', () => this.open((close) => statsPanel(this, game, close)));
-    this.place(O.mirror(this), 286, 24, 'Mirror', () => game.admireMirror());
+    this.place(O.mirror(this, game.leaderLook), 286, 24, 'Mirror', () => game.admireMirror());
     this.place(O.windowView(this, true), 478, 30, 'Window', () => this.toast('The people wave. They were told to.'));
     this.buildSharedDesk(true);
     this.place(O.decreeBook(this), 226, 160, 'Decree book', () => this.toast('Decrees come in a later update'));
@@ -136,6 +157,7 @@ export class DeskScene extends Phaser.Scene {
   private place(obj: Phaser.GameObjects.Container, x: number, y: number, name: string, onClick: () => void): Phaser.GameObjects.Container {
     obj.setPosition(x, y);
     const zone = this.add.zone(x, y, obj.width, obj.height).setOrigin(0).setInteractive({ useHandCursor: true });
+    obj.setData('zone', zone);
     zone.on('pointerover', () => {
       obj.y = y - 1;
       this.showTooltip(name, x + obj.width / 2, y);
@@ -250,7 +272,7 @@ export class DeskScene extends Phaser.Scene {
     this.dateText = this.add.existing(O.label(this, { x: VIEW_W / 2 + 60, y: 6, s: ' ', c: 'paperShade', align: 'center' }));
     this.weekText = this.add.existing(O.label(this, { x: VIEW_W - 8, y: 6, s: ' ', c: leader ? 'gold' : 'paperShade', align: 'right' }));
     this.coupText = this.add.existing(O.label(this, { x: 6, y: VIEW_H - 12, s: ' ', c: 'red' }));
-    this.add.existing(O.label(this, { x: VIEW_W - 6, y: VIEW_H - 12, s: '1-4 MINISTRY  L LEADER', c: leader ? 'goldDark' : 'stone', align: 'right' }));
+    if (!this.online) this.add.existing(O.label(this, { x: VIEW_W - 6, y: VIEW_H - 12, s: '1-4 MINISTRY  L LEADER', c: leader ? 'goldDark' : 'stone', align: 'right' }));
   }
 
   /** Re-renders the date and week, keeping the date centred and the week right-aligned. */
