@@ -1,6 +1,15 @@
 # Cabinet — notes for Claude
 
-README.md: how to run. docs/DESIGN.md: the rules. docs/PLAN-V1.md: milestones for version 1.
+Start with docs/STATUS.md (where we are, decisions, next step). In the first session after a
+handoff, also read docs/HANDOFF.md in full (everything from earlier sessions: the user, every
+decision and why, the code map, the milestone-3 spec). README.md: how to run.
+docs/DESIGN.md: the rules. docs/PLAN-V1.md: milestones for version 1.
+
+## Way of talking with the user
+
+- Ask before building something new or choosing between options; for visual choices,
+  show the options on a test screen first.
+- Keep docs/STATUS.md up to date at the end of each milestone and session.
 
 ## Way of working
 
