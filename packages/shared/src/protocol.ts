@@ -1,5 +1,6 @@
 import type { LeaderLook } from './look';
 import type { EraYears, Role } from './posts';
+import type { GameAction, PlayerView } from './rules/view';
 
 /** What travels between the browser and the server while players gather in a room. */
 
@@ -8,6 +9,8 @@ export const ROOM_NAME = 'cabinet';
 export const SERVER_PORT = 2567;
 /** Seconds a player who lost the connection keeps their seat. */
 export const RECONNECT_SECONDS = 60;
+/** Real milliseconds per game week. */
+export const WEEK_MS = 5000;
 
 export type Phase = 'lobby' | 'office';
 
@@ -47,11 +50,17 @@ export interface ClientMessages {
   draw: null;
   /** Development only: fill empty seats with test players. */
   addTestPlayers: null;
+  /** Anything done at the desk (see GameAction). */
+  act: GameAction;
 }
 
 /** Messages from the server to the browser. */
 export interface ServerMessages {
   room: RoomView;
+  /** Your view of the game, after every change. */
+  game: PlayerView;
+  /** Something to tell you (a toast). */
+  notice: string;
 }
 
 /** Room codes avoid letters that are easy to confuse (I, O) and vowels (no rude words). */

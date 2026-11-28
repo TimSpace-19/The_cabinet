@@ -37,7 +37,7 @@ everything from the first session, including the exact milestone-3 rules from th
   - In dev builds the console has `cabinet` (the game state) besides `game` (Phaser), e.g.
     `cabinet.sendToCamp('Test', 2); cabinet.changed()`.
 
-- **Milestone 4** (built, waiting for the user's OK, **not committed**): server and lobby.
+- **Milestone 4** (793d16e): server and lobby.
   - `packages/shared`: posts, merged ministries (`force`, `wealth`), `ministriesFor(players)`,
     portrait parts (`LOOK_PARTS`, `cleanLook`), room messages and `RoomView`.
   - `apps/server`: Node + `@colyseus/core` 0.18 + `@colyseus/ws-transport` (not the `colyseus`
@@ -79,12 +79,39 @@ everything from the first session, including the exact milestone-3 rules from th
   `origin`); the user pushes with GitHub Desktop.
 - The name is still open ("Cabinet" / "The Cabinet" is the working title).
 
-## Next
+## Milestone 5, real multiplayer rules (done 29 Nov)
 
-1. The user tries milestone 4 (`pnpm.cmd dev`, then two browser tabs) and gives an OK; commit
-   when they say so.
-2. Milestone 5: real multiplayer rules on the server (clock, reports, chat between players,
-   traces and suspicion, Leader orders hitting players, real coups, labour camp, end of game).
+What was built:
+- **Rules engine in `packages/shared/src/rules`**: `world.ts` (`World`: every player's
+  secrets, ministries, phone lines, coups, the weekly `tick`, `act`, `viewFor`), `actions.ts`
+  (management actions, dirty deals and Leader orders, now aimed at real players), `content.ts`
+  (reports, small talk), `view.ts` (`PlayerView`: what one player may see; `GameAction`),
+  `bots.ts` (test players stamp, work, chat, plot, answer invitations, betray; a bot Leader
+  audits and purges).
+- **Server**: `CabinetRoom` creates a `World` at the draw, ticks it every `WEEK_MS`, lets the
+  test players act, and sends every player their own `game` view plus `notice` toasts.
+- **Client**: `src/game/game.ts` is now only your view plus `act`; `?desk` runs a `World` in
+  the tab with four test players (same rules, no server). Panels read the view: phone with
+  real lines, invitations (JOIN / REFUSE / PRETEND / REPORT) and the police tap line;
+  minister buttons for targeted actions; the Leader's capital panel shows every minister's
+  suspicion and aims audit, reshuffle (pick two), purge (1 or 2 months) and the oath.
+  Host-only PAUSE ("the nation is on holiday"), labour camp screen, end-of-era results with
+  scores and secrets.
+- Panels never redraw while the mouse button is down (a redraw mid-click lost the click).
+- Tested: a whole 6-year era of test players in a headless simulation; two browser tabs
+  (private chat, Leader's panel); offline desk (invitation, joining, pause, camp, results);
+  a scripted two-player run through the real server (secrets stay private, pretend shows
+  as "joins").
+
+Rules as agreed (28 Nov): the server is the referee; the Leader sees every minister's
+suspicion; invitations are JOIN / REFUSE / PRETEND / REPORT and the tip-off deal stays; the
+host can pause; audit 2 (4+ traces: camp, a third of the ledger to the Leader), reshuffle 5,
+purge 9 (2 months +3), oath 3 (+2 defence, 8 weeks); repeating an order within 12 weeks
+doubles it; score = ledger + 50 per week as Leader. Also new: a bribe hands the money to the
+minister bribed; "Smear" raises the target's suspicion; the police tap one minister and
+hear their private lines and parties (speakers sometimes hear a click).
+
+Next: milestone 6 (the living desk and sound). Ask before starting.
 
 ## Setup on the Windows PC (28 Nov 2026)
 
@@ -97,8 +124,8 @@ everything from the first session, including the exact milestone-3 rules from th
 
 - The browser console in the preview pane sometimes shows an old "reading 'resolution'"
   error from an earlier reload; a fresh load and switching desks show no errors.
-- After the draw each browser still runs the desk rules on its own (milestone 5 moves them to
-  the server): chat is not shared, coup answers are random, a reload restarts the local week.
+- Editing `packages/shared` restarts the dev server, which ends any running room.
+- A room lives only in the server's memory: restarting the server ends every game.
 - Background browser tabs pause the draw animation until they are shown again.
 - Leader orders (audit, purge...) only show a message; they hit real players in milestone 5.
 - Typed chat only takes characters the font has (Latin); other keyboards fall back to a

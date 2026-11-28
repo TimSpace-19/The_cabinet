@@ -1,5 +1,6 @@
 import { Client, type Room } from '@colyseus/sdk';
-import { ROOM_NAME, SERVER_PORT, type EraYears, type LeaderLook, type RoomView } from '@cabinet/shared';
+import { ROOM_NAME, SERVER_PORT, type EraYears, type GameAction, type LeaderLook, type PlayerView, type RoomView } from '@cabinet/shared';
+import { game } from './game/game';
 
 /**
  * The browser's connection to the Cabinet server: create or join a room, send the lobby
@@ -85,6 +86,15 @@ class Connection {
     this.room?.send('addTestPlayers');
   }
 
+  act(action: GameAction): void {
+    this.room?.send('act', action);
+  }
+
+  /** Whether you are the room's host (who may pause the clock). */
+  isHost(): boolean {
+    return !!this.view?.players.find((p) => p.id === this.myId)?.host;
+  }
+
   private attach(room: Room): void {
     this.room = room;
     sessionStorage.setItem(TOKEN_KEY, room.reconnectionToken);
@@ -95,6 +105,9 @@ class Connection {
       for (const fn of this.listeners) fn(view);
     });
     room.onMessage('you', () => {});
+    // From the draw on: your own view of the game, and things to tell you.
+    room.onMessage('game', (view: PlayerView) => game.setView(view));
+    room.onMessage('notice', (text: string) => game.toast(text));
     room.onLeave(() => {
       if (this.room !== room) return;
       this.room = undefined;

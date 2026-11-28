@@ -45,6 +45,7 @@ export class LobbyScene extends Phaser.Scene {
   private drawing: { id: number; lit: number; done: boolean } | null = null;
   /** Whether this tab saw the room before the draw (otherwise it skips the animation). */
   private sawLobby = false;
+  private entering = false;
 
   constructor() {
     super('lobby');
@@ -117,19 +118,20 @@ export class LobbyScene extends Phaser.Scene {
     tick();
   }
 
-  /** Seats the game from the room and opens your desk. */
+  /** Hands over to the game the server runs, and opens your desk once your first view arrives. */
   private enterOffice(): void {
-    const v = net.view;
-    if (!v) return;
-    const me = v.players.find((p) => p.id === net.myId);
-    if (!me) return;
-    game.configure({
-      nation: v.nation,
-      eraYears: v.eraYears,
-      me: me.name,
-      players: v.players.map((p) => ({ name: p.name, role: p.role ?? 'army', look: p.look })),
-    }, true);
-    this.scene.start('desk', { online: true });
+    if (this.entering) return;
+    this.entering = true;
+    game.goOnline((a) => net.act(a));
+    game.isHost = () => net.isHost();
+    const open = () => {
+      this.scene.start('desk', { online: true });
+    };
+    if (game.ready) return open();
+    const off = game.onChange(() => {
+      off();
+      open();
+    });
   }
 
   // ------------------------------------------------------------ keyboard

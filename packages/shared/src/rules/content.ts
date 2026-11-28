@@ -1,8 +1,8 @@
-import { MINISTRY_NAMES, MINISTRY_POSTS, type Ministry, type Post } from '@cabinet/shared';
+import { MINISTRY_NAMES, MINISTRY_POSTS, type Ministry, type Post } from '../posts';
 
 /**
- * Words and numbers of the single-player desk (milestone 3), taken from the HTML draft.
- * Everything here is fictional. Numbers are starting values for balancing later.
+ * Words and numbers of the desk, taken from the HTML draft. Everything here is fictional.
+ * Numbers are starting values for balancing in milestone 7.
  */
 
 export interface PostInfo {
@@ -39,6 +39,8 @@ export interface StampChoice {
   effect: string;
   money?: number;
   suspicion?: number;
+  /** Effects on another player (the anonymous denunciation of the Propaganda minister). */
+  special?: 'forward' | 'keep' | 'burn';
 }
 
 export interface ReportCard {
@@ -77,9 +79,9 @@ export const REPORTS: ReportCard[] = [
     due: 8,
     body: 'The Minister of Propaganda was seen smiling during the national anthem. The smile did not look patriotic.',
     choices: [
-      { label: 'FORWARD TO POLICE', effect: 'Propaganda is investigated' },
-      { label: 'KEEP IT', effect: 'You now have leverage on Propaganda' },
-      { label: 'BURN IT', effect: 'Propaganda owes you a favour' },
+      { label: 'FORWARD TO POLICE', effect: 'Propaganda is investigated', special: 'forward' },
+      { label: 'KEEP IT', effect: 'You now have leverage on Propaganda', special: 'keep' },
+      { label: 'BURN IT', effect: 'Propaganda owes you a favour', special: 'burn' },
     ],
   },
   {
@@ -105,40 +107,13 @@ export const REPORTS: ReportCard[] = [
   },
 ];
 
-export interface PhoneLine {
-  name: string;
-  kind: string;
-  messages: { who: string; text: string }[];
-}
-
-/** Index of the conspiracy group in the phone's lines. */
-export const PARTY_LINE = 3;
-
-/**
- * The phone lines at the start, with the real names: the cabinet line, a private line from
- * another minister, an unknown number and the conspiracy group.
- */
-export function startingLines(others: string[], leader: string): PhoneLine[] {
-  const [a = leader, b = a, c = b] = others;
-  return [
-    {
-      name: 'CABINET LINE', kind: 'public · everyone', messages: [
-        { who: a, text: 'Budget meeting moved to Tuesday. Sorry, to Leaderday.' },
-        { who: leader, text: 'I am watching all of you. Lovingly.' },
-      ],
-    },
-    {
-      name: b, kind: 'private', messages: [
-        { who: b, text: 'Are you free tonight?' },
-        { who: b, text: 'I have files. You have tanks.' },
-      ],
-    },
-    { name: 'UNKNOWN NUMBER', kind: 'private · untraced', messages: [{ who: '???', text: 'We need to talk. Not on this line.' }] },
-    {
-      name: '"BIRTHDAY PARTY"', kind: 'group · conspiracy', messages: [
-        { who: c, text: 'The cake needs 2 more ingredients.' },
-        { who: a, text: 'I can bring the money. Who brings the tanks?' },
-      ],
-    },
-  ];
-}
+/** Lines the test players say on the cabinet line now and then. */
+export const SMALL_TALK = [
+  'Budget meeting moved to Tuesday. Sorry, to Leaderday.',
+  'Has anyone seen my stamp?',
+  'The harvest is a record again. Nobody has seen it.',
+  'I am watching all of you. Lovingly.',
+  'Who ordered 300 cardboard tanks?',
+  'The weather ministry apologises for the weather.',
+  'Long live the Great Leader. Obviously.',
+];

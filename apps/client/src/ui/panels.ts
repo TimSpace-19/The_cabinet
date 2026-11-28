@@ -1,66 +1,133 @@
 import Phaser from 'phaser';
-import type { Post } from '@cabinet/shared';
-import { MANAGEMENT, DIRTY_DEALS, ORDERS } from '../game/actions';
-import { ministryInfo } from '../game/content';
+import { DIRTY_DEALS, MANAGEMENT, ORDERS, ministryInfo, type Action, type Ministry, type OtherPlayer, type Post } from '@cabinet/shared';
 import { shortDateLabel } from '../game/calendar';
 import type { Game } from '../game/game';
 import { Sheet, textWidth, wrap } from './sheet';
 
 /**
- * The panels behind the desk objects, all in style A (a sheet over a dimmed desk).
- * Each function opens one and returns it; the desk calls `render` after every change.
+ * The panels behind the desk objects, all in style A (a sheet over a dimmed desk). Each
+ * function opens one and returns it; the desk calls `render` after every change. They only
+ * read your view of the game and send actions; the server decides what happens.
  */
 
 type Close = () => void;
 const n = (v: number) => v.toLocaleString('en');
 
+/** A row of small buttons, one per minister, right-aligned at `right`; returns their left edge. */
+function targetButtons(s: Sheet, right: number, y: number, people: OtherPlayer[], onPick: (p: OtherPlayer) => void, o: { shady?: boolean; selected?: string } = {}): number {
+  let bx = right;
+  for (const p of [...people].reverse()) {
+    const bw = textWidth(p.name) + 12;
+    bx -= bw + 4;
+    s.button(bx, y, bw, 20, p.name, () => onPick(p), { shady: o.shady, align: 'center', disabled: p.inCamp, selected: o.selected === p.id });
+  }
+  return bx;
+}
+
+/** An action row: name and effect on the left, and either the whole row or minister buttons to click. */
+function actionRow(s: Sheet, g: Game, y: number, a: Action, run: (target?: string) => void, disabled = false): void {
+  if (!a.target) {
+    s.button(12, y, s.w - 24, 32, a.name, () => run(), { sub: a.effect, shady: a.shady, disabled });
+    return;
+  }
+  s.box(12, y, s.w - 24, 32, 'paper', a.shady ? 'red' : 'ink');
+  s.text(18, y + 4, a.name, { c: a.shady ? 'red' : 'ink' });
+  s.text(18, y + 18, a.effect, { c: 'iron' });
+  targetButtons(s, s.w - 14, y + 6, g.otherMinisters, (p) => run(p.id), { shady: a.shady });
+}
+
 // ---------------------------------------------------------------- telephone
 
 export function phonePanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet {
-  let line = g.unread.findIndex((u) => u > 0);
-  if (line < 0) line = 0;
+  let lineId = g.view.lines.find((l) => l.unread > 0)?.id ?? 'cabinet';
   let typed = '';
   let cursorOn = true;
+  let lastRead = -1;
+  /** The typed text on the input line; the blink only changes this, never the whole sheet. */
+  let inputText: { setText(t: string): unknown } | null = null;
+  let shownTyped = '';
 
   const onKey = (e: KeyboardEvent) => {
+    const line = g.view.lines.find((l) => l.id === lineId);
+    if (!line || line.readOnly || g.view.invitations.length) return;
     if (e.key === 'Enter') {
-      if (typed.trim()) g.send(line, typed.trim());
+      if (typed.trim()) g.act({ t: 'say', line: lineId, text: typed.trim() });
       typed = '';
     } else if (e.key === 'Backspace') typed = typed.slice(0, -1);
     else if (e.key.length === 1 && typed.length < 120) typed += e.key;
     else return;
     sheet.render();
   };
-  const blink = scene.time.addEvent({ delay: 450, loop: true, callback: () => { cursorOn = !cursorOn; sheet.render(); } });
+  const blink = scene.time.addEvent({ delay: 450, loop: true, callback: () => {
+    cursorOn = !cursorOn;
+    inputText?.setText(shownTyped + (cursorOn ? '_' : ''));
+  } });
 
-  const sheet = new Sheet(scene, 560, 300, (s) => {
-    g.unread[line] = 0;
+  const sheet = new Sheet(scene, 580, 300, (s) => {
+    const v = g.view;
+    inputText = null;
     s.text(12, 9, 'TELEPHONE', { role: 'heading' });
     s.rule(26);
-    // Lines on the left.
-    g.lines.forEach((l, i) => {
-      const unread = g.unread[i] ? `  (${g.unread[i]})` : '';
-      s.button(12, 34 + i * 38, 170, 34, l.name + unread, () => { line = i; typed = ''; s.render(); }, { sub: l.kind, selected: i === line });
-    });
-    s.text(12, 34 + 4 * 38 + 4, 'Voice chat runs on Discord.\nThe line may be tapped.', { c: 'stone', wrap: 170 });
+    let line = v.lines.find((l) => l.id === lineId);
+    if (!line) {
+      line = v.lines[0];
+      lineId = line.id;
+    }
+    // Tell the server you have read this line (once per new message).
+    if (line.unread > 0 && lastRead !== line.messages.length) {
+      lastRead = line.messages.length;
+      g.act({ t: 'read', line: line.id });
+    }
 
-    // Messages on the right: the newest at the bottom.
-    const x = 194, w = s.w - x - 12, top = 34, bottom = s.h - 42;
+    // Lines on the left.
+    const bh = v.lines.length > 6 ? 26 : 32;
+    v.lines.forEach((l, i) => {
+      const unread = l.unread && l.id !== lineId ? `  (${l.unread})` : '';
+      const kind = l.kind === 'cabinet' ? 'everyone' : l.kind === 'private' ? 'private' : l.kind === 'group' ? 'conspiracy' : 'listening only';
+      s.button(12, 34 + i * (bh + 4), 176, bh, l.name + unread, () => { lineId = l.id; typed = ''; s.render(); }, { sub: bh > 26 ? kind : undefined, selected: l.id === lineId, shady: l.kind === 'group' || l.kind === 'tap' });
+    });
+
+    const x = 200, w = s.w - x - 12, top = 34, bottom = s.h - 42;
     s.box(x, top, w, bottom - top, 'paperShade');
-    const rows: { text: string; c: 'ink' | 'iron' | 'plum' | 'steel' }[] = [];
-    for (const m of g.lines[line].messages) {
-      const who = m.who === 'sys' ? '' : m.who === g.me ? 'YOU: ' : `${m.who.toUpperCase()}: `;
-      const c = m.who === 'sys' ? 'plum' : m.who === g.me ? 'steel' : 'ink';
+
+    // An invitation to a coup takes over the phone until it is answered.
+    const inv = v.invitations[0];
+    if (inv) {
+      s.text(x + 8, top + 8, 'AN INVITATION', { role: 'heading', c: 'red' });
+      s.text(x + 8, top + 28, `${g.name(inv.from)} invites you to a birthday party. Everyone knows what kind of party.`, { wrap: w - 16 });
+      const answers = [
+        ['JOIN', 'You bring your ministry to the coup.', 'join'],
+        ['REFUSE', 'You are busy that day.', 'refuse'],
+        ['PRETEND', 'Say yes. Do not come. The coup fails.', 'pretend'],
+        ['REPORT', 'Tell the Leader now. +200.', 'report'],
+      ] as const;
+      answers.forEach(([title, sub, answer], i) => {
+        s.button(x + 8, top + 72 + i * 36, w - 16, 32, title, () => g.act({ t: 'answer', coupId: inv.coupId, answer }), { sub, shady: answer === 'pretend' || answer === 'report' });
+      });
+      return;
+    }
+
+    // Messages: the newest at the bottom.
+    const rows: { text: string; c: 'ink' | 'plum' | 'steel' }[] = [];
+    for (const m of line.messages) {
+      const who = m.from === 'sys' ? '' : m.from === g.me ? 'YOU: ' : `${g.name(m.from)}: `;
+      const c = m.from === 'sys' ? 'plum' : m.from === g.me ? 'steel' : 'ink';
       for (const r of wrap(who + m.text, w - 12).split('\n')) rows.push({ text: r, c });
     }
+    if (!rows.length) rows.push({ text: line.kind === 'tap' ? 'Silence. For now.' : 'Nobody has said anything yet.', c: 'plum' });
     const fit = Math.floor((bottom - top - 8) / 14);
     rows.slice(-fit).forEach((r, i) => s.text(x + 6, top + 6 + i * 14, r.text, { c: r.c }));
 
     // The input line.
     s.box(x, s.h - 34, w, 22, 'paper', 'ink');
+    if (line.readOnly) {
+      s.text(x + 6, s.h - 28, 'YOU ARE ONLY LISTENING', { c: 'stone' });
+      return;
+    }
     let shown = typed;
     while (textWidth(shown) > w - 120) shown = shown.slice(1);
-    s.text(x + 6, s.h - 28, shown + (cursorOn ? '_' : ''), { c: 'ink' });
+    shownTyped = shown;
+    inputText = s.text(x + 6, s.h - 28, shown + (cursorOn ? '_' : ''), { c: 'ink' });
     s.text(x + w - 6, s.h - 28, 'ENTER: SEND', { c: 'stone', align: 'right' });
   }, () => {
     scene.input.keyboard?.off('keydown', onKey);
@@ -73,32 +140,28 @@ export function phonePanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
 
 // ---------------------------------------------------------------- ministry management
 
-export function managementPanel(scene: Phaser.Scene, g: Game, onClose: Close, post: Post = g.myPost): Sheet {
-  return new Sheet(scene, 460, 296, (s) => {
+export function managementPanel(scene: Phaser.Scene, g: Game, onClose: Close, post: Post): Sheet {
+  return new Sheet(scene, 480, 296, (s) => {
     const m = MANAGEMENT[post];
     s.text(12, 9, m.title, { role: 'heading' });
     s.rule(26);
     const hint = s.text(12, 34, m.hint, { c: 'iron', wrap: s.w - 24 });
-    let y = s.meters(Math.round(34 + hint.height), m.meters(g)) + 8;
-    for (const a of m.actions) {
-      s.button(12, y, s.w - 24, 32, a.name, () => g.toast(runAndSave(g, () => a.run(g))), { sub: a.effect, shady: a.shady });
+    const stats = g.stats(post);
+    let y = Math.round(34 + hint.height) + 4;
+    // A post's meters read that post's stats; the cast only tells TypeScript the two match.
+    if (stats) y = s.meters(y, (m.meters as (x: typeof stats) => [string, string][])(stats)) + 8;
+    m.actions.forEach((a, index) => {
+      actionRow(s, g, y, a, (target) => g.act({ t: 'manage', post, index, target }));
       y += 36;
-    }
+    });
   }, onClose);
-}
-
-/** Runs an action and tells everyone the game changed. */
-function runAndSave(g: Game, run: () => string): string {
-  const message = run();
-  g.changed();
-  return message;
 }
 
 // ---------------------------------------------------------------- drawer: coup plan, dirty deals, ledger
 
 export function drawerPanel(scene: Phaser.Scene, g: Game, onClose: Close, startTab = 0): Sheet {
   let tab = startTab;
-  return new Sheet(scene, 520, 296, (s) => {
+  return new Sheet(scene, 540, 296, (s) => {
     s.text(12, 9, 'SECRET DRAWER', { role: 'heading' });
     const tabsEnd = s.tabs(30, ['COUP PLAN', 'DIRTY DEALS', 'LEDGER'], tab, (i) => { tab = i; s.render(); });
     s.rule(tabsEnd + 5);
@@ -110,164 +173,149 @@ export function drawerPanel(scene: Phaser.Scene, g: Game, onClose: Close, startT
 }
 
 function coupPage(s: Sheet, g: Game, y: number): void {
+  const v = g.view;
   if (g.isLeader) {
-    s.text(12, y + 4, 'You are the Great Leader. Coups are other people\'s business now. Watch them.', { c: 'iron', wrap: s.w - 24 });
+    s.text(12, y + 4, "You are the Great Leader. Coups are other people's business now. Watch them, and the rumours on your telephone.", { c: 'iron', wrap: s.w - 24 });
     return;
   }
+  // Coups you joined (or pretended to join) come first.
+  for (const c of v.inCoups) {
+    s.text(12, y, `You are in ${g.name(c.instigator)}'s party${c.pretending ? ' (pretending)' : ''}: ${c.weeks != null ? `${c.weeks} weeks to go` : 'no date yet'}.`, { c: c.pretending ? 'plum' : 'red' });
+    y += 16;
+  }
   s.text(12, y, `"BIRTHDAY PARTY": invite ministers. Each brings their ministry's power. The Leader (${g.leaderName}) defends with every loyal minister and the palace guard. One traitor ruins everything.`, { c: 'iron', wrap: s.w - 24 });
-  y += 62;
-  const answers = g.coup?.answers ?? {};
+  y += 48;
+  const coup = v.coup;
   for (const m of g.otherMinisters) {
-    const a = answers[m.name];
-    const p = ministryInfo(m.ministry);
-    s.text(12, y + 5, m.name.toUpperCase());
-    s.text(70, y + 5, p.name, { c: 'iron' });
+    const a = coup?.answers[m.id];
+    const p = ministryInfo(m.role as Ministry);
+    s.text(12, y + 5, m.name);
+    s.text(90, y + 5, p.name, { c: 'iron' });
     s.text(200, y + 5, `${p.brings} +${p.power}`, { c: 'iron' });
-    const owes = g.favours[m.name] === 'forced' ? 'blackmailed' : g.favours[m.name] ? 'owes you' : '';
-    if (owes) s.text(338, y + 5, owes, { c: 'plum' });
-    if (!a && g.coup?.weeks == null) s.button(s.w - 92, y, 80, 20, 'INVITE', () => g.invite(m.name), { align: 'center' });
+    const owes = v.favours[m.id] === 'forced' ? 'blackmailed' : v.favours[m.id] ? 'owes you' : '';
+    if (owes) s.text(352, y + 5, owes, { c: 'plum' });
+    if (m.inCamp) s.text(s.w - 12, y + 5, 'in the camp', { c: 'stone', align: 'right' });
+    else if (!a && coup?.weeks == null) s.button(s.w - 92, y, 80, 20, 'INVITE', () => g.act({ t: 'invite', target: m.id }), { align: 'center' });
     else {
-      // A traitor says yes like everyone else; you only find out on the day.
-      const status = a === 'thinking' ? 'thinking' : a === 'refused' ? 'refused' : a ? 'joins' : 'not asked';
+      // A pretender says yes like everyone else; you only find out on the day.
+      const status = a === 'invited' ? 'thinking' : a === 'refused' ? 'refused' : a ? 'joins' : 'not asked';
       s.text(s.w - 12, y + 5, status, { c: a === 'refused' ? 'red' : 'ink', align: 'right' });
     }
     y += 24;
   }
   y += 4;
-  coupBar(s, g, y);
-  y += 30;
-  const own = ministryInfo(g.myMinistry);
-  s.text(12, y, `Plus the real mood of the people, which nobody knows exactly. Your own ${own.brings} count +${own.power}${g.sees('army') ? `, divisions in the capital +${g.ministries.army.divisions}` : ''}.`, { c: 'stone', wrap: s.w - 24 });
+  if (coup?.strength !== undefined && coup.defence !== undefined) {
+    const x = 70, w = s.w - 214;
+    s.text(12, y + 5, `YOU ${coup.strength}`, { role: 'heading', c: 'red' });
+    s.box(x, y + 2, w, 16, 'paperShade', 'ink');
+    s.box(x + 1, y + 3, Math.max(1, Math.round((w - 2) * coup.strength / (coup.strength + coup.defence + 2))), 14, 'red');
+    s.text(s.w - 12, y + 5, `~${coup.defence - 1}-${coup.defence + 2} LEADER`, { role: 'heading', align: 'right' });
+  } else {
+    s.text(12, y + 5, 'Invite someone to start a plan.', { c: 'stone' });
+  }
   const by = s.h - 34;
-  if (g.coup?.weeks != null) {
-    s.button(12, by, 300, 22, `COUNTDOWN RUNNING · ${g.coup.weeks} WEEKS`, () => {}, { disabled: true, align: 'center' });
-    s.button(320, by, s.w - 332, 22, 'CALL IT OFF', () => g.callOff(), { align: 'center' });
-  } else s.button(12, by, s.w - 24, 22, 'START THE COUNTDOWN · 6 WEEKS', () => g.startCountdown(), { shady: true, align: 'center' });
-}
-
-/** "YOU 5 [bar] ~6-9 LEADER". */
-function coupBar(s: Sheet, g: Game, y: number): void {
-  const { strength, defence } = g.coupNumbers();
-  const x = 70, w = s.w - 214;
-  s.text(12, y + 5, `YOU ${strength}`, { role: 'heading', c: 'red' });
-  s.box(x, y + 2, w, 16, 'paperShade', 'ink');
-  s.box(x + 1, y + 3, Math.max(1, Math.round((w - 2) * strength / (strength + defence + 2))), 14, 'red');
-  s.text(s.w - 12, y + 5, `~${defence - 1}-${defence + 2} LEADER`, { role: 'heading', align: 'right' });
+  if (!coup) return;
+  if (coup.weeks != null) {
+    s.button(12, by, 320, 22, `COUNTDOWN RUNNING · ${coup.weeks} WEEKS`, () => {}, { disabled: true, align: 'center' });
+    s.button(340, by, s.w - 352, 22, 'CALL IT OFF', () => g.act({ t: 'callOff' }), { align: 'center' });
+  } else s.button(12, by, s.w - 24, 22, 'START THE COUNTDOWN · 6 WEEKS', () => g.act({ t: 'countdown' }), { shady: true, align: 'center' });
 }
 
 function dealsPage(s: Sheet, g: Game, y: number): void {
-  // Your risks in one line: ledger, traces, suspicion.
-  s.text(12, y, `LEDGER ${n(g.ledger)}${g.moneyAbroad ? ' (ABROAD)' : ''}`);
-  s.text(s.w / 2, y, `TRACES ${g.traces} / 10`, { c: g.traces >= 4 ? 'red' : 'ink', align: 'center' });
-  s.text(s.w - 12, y, `SUSPICION ${g.suspicion}%`, { c: g.suspicion >= 60 ? 'red' : 'ink', align: 'right' });
+  const v = g.view;
+  s.text(12, y, `LEDGER ${n(v.ledger)}${v.moneyAbroad ? ' (ABROAD)' : ''}`);
+  s.text(s.w / 2, y, `TRACES ${v.traces} / 10`, { c: v.traces >= 4 ? 'red' : 'ink', align: 'center' });
+  if (!g.isLeader) s.text(s.w - 12, y, `SUSPICION ${v.suspicion}%`, { c: v.suspicion >= 60 ? 'red' : 'ink', align: 'right' });
   y += 18;
-  const targets = g.otherMinisters;
-  for (const d of DIRTY_DEALS) {
+  DIRTY_DEALS.forEach((d, index) => {
     const disabled = g.isLeader && d.name === 'Tip off the Great Leader';
-    if (d.target) {
-      s.box(12, y, s.w - 24, 32, 'paper', 'red');
-      s.text(18, y + 4, d.name, { c: 'red' });
-      s.text(18, y + 18, d.effect, { c: 'iron' });
-      let bx = s.w - 14;
-      for (const t of [...targets].reverse()) {
-        const bw = textWidth(t.name.toUpperCase()) + 12;
-        bx -= bw + 4;
-        s.button(bx, y + 6, bw, 20, t.name.toUpperCase(), () => g.toast(runAndSave(g, () => d.run(g, t.name))), { shady: true, align: 'center' });
-      }
-    } else {
-      s.button(12, y, s.w - 24, 32, d.name, () => g.toast(runAndSave(g, () => d.run(g))), { sub: d.effect, shady: d.shady, disabled });
-    }
+    actionRow(s, g, y, d, (target) => g.act({ t: 'deal', index, target }), disabled);
     y += 35;
-  }
+  });
 }
 
 function ledgerPage(s: Sheet, g: Game, y: number): void {
+  const v = g.view;
   s.text(12, y + 2, 'SECRET LEDGER · FOREIGN ACCOUNT', { c: 'iron' });
-  s.text(s.w - 12, y + 2, n(g.ledger), { role: 'heading', align: 'right' });
+  s.text(s.w - 12, y + 2, n(v.ledger), { role: 'heading', align: 'right' });
   y += 22;
   s.rule(y);
   y += 6;
-  for (const e of g.log.slice(0, 13)) {
+  if (!v.log.length) s.text(12, y, 'Nothing yet. An honest minister. How suspicious.', { c: 'stone' });
+  for (const e of v.log.slice(0, 13)) {
     s.text(12, y, `WEEK ${e.week}`, { c: 'iron' });
     s.text(100, y, e.what);
     s.text(s.w - 12, y, `${e.amount > 0 ? '+' : ''}${n(e.amount)}`, { c: e.amount < 0 ? 'red' : 'ink', align: 'right' });
     y += 14;
   }
-  if (g.moneyAbroad) s.text(12, s.h - 22, 'Your money lives abroad: safe from confiscation.', { c: 'steel' });
+  if (v.moneyAbroad) s.text(12, s.h - 22, 'Your money lives abroad: safe from confiscation.', { c: 'steel' });
 }
 
 // ---------------------------------------------------------------- wall chart: state of the nation
 
 export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet {
   return new Sheet(scene, 600, 290, (s) => {
-    const leader = g.isLeader, police = g.sees('police');
-    s.text(12, 9, `STATE OF THE NATION · ${g.nation.toUpperCase()}`, { role: 'heading' });
+    const v = g.view;
+    const leader = g.isLeader;
+    s.text(12, 9, `STATE OF THE NATION · ${v.nation.toUpperCase()}`, { role: 'heading' });
     s.rule(26);
-    s.text(12, 32, `${shortDateLabel(g.week)} · week ${g.week} of ${g.totalWeeks} · ${g.totalWeeks - g.week} weeks of the glorious era left`, { c: 'iron' });
+    s.text(12, 32, `${shortDateLabel(v.week)} · week ${v.week} of ${v.totalWeeks} · ${v.totalWeeks - v.week} weeks of the glorious era left`, { c: 'iron' });
 
     const col = (x: number, w: number) => {
       let y = 54;
-      const head = (t: string, sub = '') => {
+      const head = (t: string) => {
         if (y > 54) y += 6;
         s.text(x, y, t, { role: 'heading' });
-        if (sub) s.text(x + w, y, sub, { c: 'stone', align: 'right' });
         y += 15;
         s.rule(y - 2, x, w, 'paperShade');
         y += 2;
       };
-      const row = (k: string, v: string, warn = false) => {
+      const row = (k: string, val: string, warn = false) => {
         s.text(x, y, k, { c: 'iron' });
-        s.text(x + w, y, v, { c: warn ? 'red' : v === 'classified' ? 'stone' : 'ink', align: 'right' });
+        s.text(x + w, y, val, { c: warn ? 'red' : val === 'classified' ? 'stone' : 'ink', align: 'right' });
         y += 14;
       };
-      return { head, row, get y() { return y; } };
+      return { head, row };
     };
 
     const secret = 'classified';
-    const p = g.ministries;
+    const army = g.stats('army'), police = g.stats('police'), treasury = g.stats('treasury');
     const left = col(12, 280);
     left.head('OFFICIAL FIGURES');
-    left.row('Official mood', `${p.propaganda.mood}% delighted`);
-    left.row('Last election', `${p.propaganda.election}%`);
+    left.row('Official mood', `${v.official.mood}% delighted`);
+    left.row('Last election', `${v.official.election}%`);
     left.row('Harvest', 'record');
-    left.row("Today's headline", p.propaganda.headline);
+    left.row("Today's headline", v.official.headline);
     left.head('REAL FIGURES');
-    left.row('Real mood', police || leader ? `${p.police.realMood}%` : secret);
-    left.row('Tanks · in the capital', g.sees('army') || leader ? `${p.army.tanks} · ${p.army.divisions} of 3` : secret);
-    left.row('Budget · inflation', g.sees('treasury') || leader ? `${n(p.treasury.budget)} · ${p.treasury.inflation}%` : secret);
-    left.row('Files · lines tapped', police ? `${p.police.files} · ${p.police.tapped}` : secret);
-    left.row("Leader's capital", leader ? String(g.capital) : secret);
+    left.row('Real mood', police ? `${police.realMood}%` : secret);
+    left.row('Tanks · in the capital', army ? `${army.tanks} · ${army.divisions} of 3` : secret);
+    left.row('Budget · inflation', treasury ? `${n(treasury.budget)} · ${treasury.inflation}%` : secret);
+    left.row('Files · lines tapped', police && !leader ? `${police.files} · ${police.tapped}` : secret);
+    left.row("Leader's capital", v.capital !== undefined ? String(v.capital) : secret);
 
     const right = col(308, 280);
     right.head('YOU');
     right.row('Your post', leader ? 'Great Leader' : ministryInfo(g.myMinistry).name);
-    right.row('Secret ledger', n(g.ledger) + (g.moneyAbroad ? ' · safe abroad' : ''));
+    right.row('Secret ledger', n(v.ledger) + (v.moneyAbroad ? ' · safe abroad' : ''));
     if (leader) {
-      right.row('Days in power', String(g.daysInPower));
-      right.row('Political capital', String(g.capital));
+      right.row('Days in power', String(v.weeksAsLeader * 7));
+      right.row('Political capital', String(v.capital ?? 0));
     } else {
-      right.row('Traces of corruption', `${g.traces} / 10${g.traces >= 4 ? ' · audit risk' : ''}`, g.traces >= 4);
-      right.row("Leader's suspicion", `${g.suspicion}%${g.suspicion >= 85 ? ' · purge near' : ''}`, g.suspicion >= 60);
+      right.row('Traces of corruption', `${v.traces} / 10${v.traces >= 4 ? ' · audit risk' : ''}`, v.traces >= 4);
+      right.row("Leader's suspicion", `${v.suspicion}%${v.suspicion >= 85 ? ' · purge near' : ''}`, v.suspicion >= 60);
     }
     right.head('THE CABINET');
-    for (const name of g.players) {
-      if (name === g.me) continue;
-      const r = g.roles[name];
-      const a = g.coup?.answers[name];
+    for (const p of v.players) {
+      if (p.id === g.me) continue;
+      const a = v.coup?.answers[p.id];
       const tags = [
-        g.favours[name] === 'forced' ? 'blackmailed' : g.favours[name] ? 'owes you' : '',
-        g.files[name] ? 'file' : '',
-        a === 'joins' || a === 'traitor' ? 'in your coup' : a === 'refused' ? 'refused' : '',
+        p.inCamp ? 'in the camp' : '',
+        leader && p.suspicion !== undefined && p.role !== 'leader' ? `suspicion ${p.suspicion}%` : '',
+        v.favours[p.id] === 'forced' ? 'blackmailed' : v.favours[p.id] ? 'owes you' : '',
+        v.files.includes(p.id) ? 'file' : '',
+        a === 'joins' ? 'in your coup' : a === 'refused' ? 'refused' : '',
       ].filter(Boolean).join(' · ');
-      right.row(`${name} · ${r === 'leader' ? 'Great Leader' : ministryInfo(r).name}`, tags || '-');
-    }
-    if (!leader) {
-      right.head('COUP');
-      if (g.coup && (g.coup.weeks != null || Object.keys(g.coup.answers).length)) {
-        const { strength, defence } = g.coupNumbers();
-        right.row('Countdown', g.coup.weeks != null ? `${g.coup.weeks} weeks` : 'not started');
-        right.row('You against the Leader', `${strength} vs ~${defence - 1}-${defence + 2}`);
-      } else right.row('No coup planned.', 'Yet.');
+      right.row(`${p.name} · ${p.role === 'leader' ? 'Leader' : ministryInfo(p.role as Ministry).name}`, tags || '-');
     }
   }, onClose, g.isLeader);
 }
@@ -275,21 +323,58 @@ export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
 // ---------------------------------------------------------------- the Great Leader's capital
 
 export function capitalPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet {
-  return new Sheet(scene, 380, 270, (s) => {
+  let longPurge = false;
+  /** First minister picked for a reshuffle. */
+  let swapFirst: string | null = null;
+  return new Sheet(scene, 624, 296, (s) => {
+    const v = g.view;
+    const capital = v.capital ?? 0;
     s.text(12, 9, 'POLITICAL CAPITAL', { role: 'heading' });
-    s.text(s.w - 34, 9, `${g.capital} AVAILABLE`, { c: 'red', align: 'right' });
+    s.text(s.w - 34, 9, `${capital} AVAILABLE`, { c: 'red', align: 'right' });
     s.rule(26);
-    const hint = s.text(12, 34, 'Capital grows by 1 every 4 weeks. Repeating an order doubles its price: the paranoia tax.', { c: 'iron', wrap: s.w - 24 });
-    let y = Math.round(34 + hint.height + 6);
+    const hint = s.text(12, 34, 'Capital grows by 1 every 4 weeks. An order repeated within 12 weeks costs double: the paranoia tax.', { c: 'iron', wrap: s.w - 24 });
+    let y = Math.round(34 + hint.height + 4);
+    // Every minister's suspicion: only the Leader sees this.
+    const ministers = v.players.filter((p) => p.role !== 'leader');
+    s.text(12, y, 'SUSPICION:', { c: 'iron' });
+    let sx = 100;
+    for (const p of ministers) {
+      const t = `${p.name} ${p.suspicion ?? '?'}%${p.inCamp ? ' (CAMP)' : ''}`;
+      s.text(sx, y, t, { c: (p.suspicion ?? 0) >= 60 ? 'red' : 'ink' });
+      sx += textWidth(t) + 14;
+    }
+    y += 20;
     for (const o of ORDERS) {
-      const cost = g.orderCost(o.name, o.cost);
-      s.button(12, y, s.w - 24, 34, o.name, () => {
-        if (g.capital < cost) return g.toast('Not enough political capital');
-        g.capital -= cost;
-        g.usedOrders.add(o.name);
-        g.changed();
-        g.toast(o.result);
-      }, { sub: `${cost} CAPITAL${cost > o.cost ? ' (PARANOIA TAX)' : ''}`, disabled: g.capital < cost });
+      const extra = o.name === 'PURGE' && longPurge ? 3 : 0;
+      const base = v.orderCosts?.[o.name] ?? o.cost;
+      const cost = base + extra;
+      const sub = `${cost} CAPITAL${base > o.cost ? ' (PARANOIA TAX)' : ''} · ${o.effect}`;
+      if (!o.target) {
+        s.button(12, y, s.w - 24, 34, o.name, () => g.act({ t: 'order', name: o.name }), { sub, disabled: capital < cost });
+        y += 40;
+        continue;
+      }
+      const afford = capital >= cost;
+      s.box(12, y, s.w - 24, 34, 'paper', 'ink');
+      s.text(18, y + 4, o.name, { c: afford ? 'ink' : 'stone' });
+      s.text(18, y + 19, sub, { c: 'iron' });
+      if (o.name === 'RESHUFFLE') {
+        targetButtons(s, s.w - 14, y + 7, ministers, (p) => {
+          if (!afford) return;
+          if (!swapFirst) swapFirst = p.id;
+          else if (swapFirst === p.id) swapFirst = null;
+          else {
+            g.act({ t: 'order', name: o.name, target: swapFirst, target2: p.id });
+            swapFirst = null;
+          }
+          s.render();
+        }, { selected: swapFirst ?? undefined });
+      } else {
+        const left = targetButtons(s, s.w - 14, y + 7, ministers, (p) => {
+          if (afford) g.act({ t: 'order', name: o.name, target: p.id, months: o.name === 'PURGE' && longPurge ? 2 : 1 });
+        }, { shady: o.name === 'PURGE' });
+        if (o.name === 'PURGE') s.button(left - 74, y + 7, 70, 20, longPurge ? '2 MONTHS' : '1 MONTH', () => { longPurge = !longPurge; s.render(); }, { align: 'center' });
+      }
       y += 40;
     }
   }, onClose, true);

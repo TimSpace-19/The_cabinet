@@ -3,8 +3,8 @@ import { VIEW_H, VIEW_W } from '../config';
 import { label } from '../art/objects';
 import { paintTexture } from '../art/painter';
 import { hex, type Colour } from '../art/palette';
-import { ministryInfo } from '../game/content';
-import type { Game, Report } from '../game/game';
+import { ministryInfo, type Report } from '@cabinet/shared';
+import type { Game } from '../game/game';
 import { wrap } from './sheet';
 
 /**
@@ -42,7 +42,7 @@ export class ReportView {
   /** Called after every game change: redraws only if the top report or its deadline changed. */
   render(): void {
     if (this.busy) return;
-    const top = this.g.reports[0] ?? null;
+    const top = this.g.view.reports[0] ?? null;
     if (top !== this.shown) this.showReport(true);
     else if (top && top.due !== this.shownDue) this.showReport(false);
   }
@@ -56,7 +56,7 @@ export class ReportView {
   // ------------------------------------------------------------ paper
 
   private showReport(rise: boolean): void {
-    const r = this.g.reports[0] ?? null;
+    const r = this.g.view.reports[0] ?? null;
     this.shown = r;
     this.shownDue = r?.due ?? -1;
     this.paper?.destroy();
@@ -89,7 +89,7 @@ export class ReportView {
       add(12, 8, `REPORT ${r.number}`, 'ink', { role: 'heading' });
       add(PAPER_W - 12, 8, `${r.due} WEEK${r.due === 1 ? '' : 'S'} LEFT`, r.due <= 1 ? 'red' : 'iron', { align: 'right' });
       const to = this.g.isLeader ? 'the Great Leader' : ministryInfo(this.g.myMinistry).title;
-      const meta = add(12, 36, wrap(`${this.g.nation}\nFrom: ${r.from}\nTo: ${to}`, PAPER_W - 24), 'iron');
+      const meta = add(12, 36, wrap(`${this.g.view.nation}\nFrom: ${r.from}\nTo: ${to}`, PAPER_W - 24), 'iron');
       const body = add(12, Math.round(36 + meta.height + 4), wrap(r.body, PAPER_W - 24));
       if (r.note) add(12, Math.round(body.y + body.height + 10), wrap(r.note, PAPER_W - 24), 'plum');
       paper.add(this.scene.add.image(12, BOX_Y, 'stamp-box').setOrigin(0));
@@ -185,8 +185,7 @@ export class ReportView {
       ],
     });
     this.scene.time.delayedCall(700, () => {
-      this.g.stamp(choice);
-      this.g.toast(choice.effect);
+      this.g.stamp(r, i);
       this.scene.tweens.add({
         targets: paper, x: -PAPER_W - 10, angle: -6, duration: 260, ease: 'Quad.in',
         onComplete: () => {

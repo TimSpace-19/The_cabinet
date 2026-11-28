@@ -105,7 +105,24 @@ export class Sheet {
     scene.tweens.add({ targets: this.root, y: 0, alpha: 1, duration: 120, ease: 'Quad.out' });
   }
 
+  private waitingForRelease = false;
+
+  /**
+   * Redraws the content. Never while the mouse button is down: replacing a button between
+   * the press and the click would swallow the click, so the redraw waits for the release.
+   */
   render(): void {
+    if (!this.root.active) return;
+    if (this.scene.input.activePointer.isDown) {
+      if (!this.waitingForRelease) {
+        this.waitingForRelease = true;
+        this.scene.input.once(Phaser.Input.Events.POINTER_UP, () => {
+          this.waitingForRelease = false;
+          this.scene.time.delayedCall(0, () => this.render());
+        });
+      }
+      return;
+    }
     this.content.removeAll(true);
     this.draw(this);
   }
