@@ -1,0 +1,24 @@
+const MONTHS = [
+  'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
+  'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER',
+] as const;
+
+/** Day of the glorious era on which week 0 begins (14 March, year 1). */
+const START_DAY = 72;
+const DAYS_PER_YEAR = 364;
+const DAYS_PER_MONTH = DAYS_PER_YEAR / 12;
+
+/** "14 MARCH · YEAR 3 OF THE GLORIOUS ERA" for a game week. */
+export function dateLabel(week: number): string {
+  const day = START_DAY + week * 7;
+  const year = Math.floor(day / DAYS_PER_YEAR) + 1;
+  const dayOfYear = day % DAYS_PER_YEAR;
+  const month = Math.min(11, Math.floor(dayOfYear / DAYS_PER_MONTH));
+  const dayOfMonth = Math.floor(dayOfYear - month * DAYS_PER_MONTH) + 1;
+  return `${dayOfMonth} ${MONTHS[month]} · YEAR ${year} OF THE GLORIOUS ERA`;
+}
+
+/** Weeks in a game of the given length. */
+export function weeksInEra(years: number): number {
+  return years * 52;
+}

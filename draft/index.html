@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cabinet — visual draft</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&family=Cinzel:wght@700&family=Courier+Prime:wght@400;700&family=Pixelify+Sans:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1C1B19;--paper:#D9CFB4;--paper2:#C4B998;--red:#A3312A;--gold:#D4A437;--gold2:#F0CF6A;--goldd:#8A6514;--lamp:#E8D9A0;--velvet:#6E1A1A;--px:'Pixelify Sans',Menlo,monospace;--vt:'VT323',Menlo,monospace;--cp:'Courier Prime','Courier New',monospace;--bs:'Big Shoulders Display',Impact,'Arial Narrow',sans-serif;--cz:'Cinzel',Georgia,serif}
+*{box-sizing:border-box}
+body{margin:0;background:#121110;color:var(--paper);font-family:var(--px);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding-bottom:32px}
+nav{display:flex;gap:8px;padding:16px;flex-wrap:wrap;justify-content:center;align-items:center}
+nav button,nav select{font:700 15px var(--px);letter-spacing:.06em;background:var(--ink);color:var(--paper2);border:3px solid #3a3833;padding:8px 14px;cursor:pointer}
+nav button.on{color:var(--ink);background:var(--paper);border-color:var(--paper)}
+.stage{position:relative;width:min(1280px,calc(100vw - 32px));aspect-ratio:16/9;container-type:inline-size;box-shadow:0 0 0 4px #000,12px 12px 0 #000;overflow:hidden;background:#000}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage svg.screen{display:none}.stage svg.screen.on{display:block}
+.obj{cursor:pointer}.obj:hover{filter:brightness(1.2)}
+.overlay{position:absolute;inset:0;background:rgba(10,9,8,.7);display:none;align-items:center;justify-content:center;gap:3cqw}
+.overlay.show{display:flex}
+.close{position:absolute;top:5cqw;right:2cqw;font:700 1.4cqw var(--px);background:var(--ink);color:var(--paper);border:.25cqw solid var(--paper);padding:.5cqw 1.2cqw;cursor:pointer;z-index:2}
+.toast{position:absolute;left:50%;bottom:6cqw;transform:translateX(-50%);background:var(--ink);color:var(--paper);border:.2cqw solid var(--paper2);padding:.8cqw 1.6cqw;font:400 1.4cqw var(--px);opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;z-index:5}
+.toast.show{opacity:1}
+.sheet{position:relative;width:38cqw;min-height:30cqw;background:var(--paper);color:var(--ink);font:400 1.3cqw/1.5 var(--cp);padding:2.4cqw;border:.25cqw solid var(--ink);box-shadow:1cqw 1cqw 0 rgba(0,0,0,.55);transform:rotate(-1.2deg);transition:transform .35s,opacity .35s}
+.sheet.gone{transform:translate(60cqw,-10cqw) rotate(14deg);opacity:0}
+.sheet h2{font:700 1.7cqw var(--cp);margin:0 0 .3cqw}
+.sheet .meta{font-size:1.05cqw;border-bottom:.15cqw dashed var(--ink);padding-bottom:.8cqw;margin-bottom:1.2cqw}
+.sheet .note{margin-top:1.4cqw;font-style:italic;color:#5a2a22;border-left:.3cqw solid var(--red);padding-left:1cqw}
+.sheet .due{position:absolute;top:2.4cqw;right:2.4cqw;font:400 1.6cqw var(--vt);color:var(--red)}
+.mark{position:absolute;border:.35cqw double var(--red);color:var(--red);font:900 2.8cqw var(--bs);padding:.1cqw 1.2cqw;letter-spacing:.12em;opacity:.82;mix-blend-mode:multiply;pointer-events:none;animation:thud .18s ease-out}
+@keyframes thud{from{transform:scale(1.6) rotate(var(--r));opacity:0}to{transform:scale(1) rotate(var(--r))}}
+.stamps{display:flex;flex-direction:column;gap:1.4cqw}
+.stamp{width:17cqw;background:#3A2E26;border:.25cqw solid var(--ink);box-shadow:.6cqw .6cqw 0 rgba(0,0,0,.5);color:var(--paper);font:700 1.2cqw var(--px);padding:1cqw;cursor:pointer;text-align:left}
+.stamp b{display:block;font:900 1.9cqw var(--bs);color:#E0705F;letter-spacing:.1em}
+.stamp:hover{background:#4E3C2E}.stamp:active{transform:translate(.3cqw,.3cqw);box-shadow:.3cqw .3cqw 0 rgba(0,0,0,.5)}
+.phone{width:66cqw;height:38cqw;background:#2A2A28;border:.3cqw solid var(--ink);box-shadow:1cqw 1cqw 0 rgba(0,0,0,.55);display:grid;grid-template-columns:20cqw 1fr}
+.lines{background:var(--ink);padding:1.4cqw;display:flex;flex-direction:column;gap:.8cqw}
+.lines h3{font:400 1.8cqw var(--vt);color:var(--lamp);margin:0 0 .6cqw;letter-spacing:.1em}
+.line{background:#2A2A28;border:.2cqw solid #3a3833;color:var(--paper2);padding:.8cqw;font:400 1.2cqw var(--px);cursor:pointer;text-align:left}
+.line.on{border-color:var(--paper);color:var(--paper)}
+.line small{display:block;color:#8a8577;font-size:1cqw}
+.convo{display:flex;flex-direction:column;padding:1.4cqw;gap:.8cqw;min-height:0}
+.convo .head{font:400 1.8cqw var(--vt);color:var(--lamp);display:flex;justify-content:space-between}
+.convo .head span:last-child{color:var(--red)}
+.msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:.7cqw;min-height:0}
+.msg{max-width:75%;background:var(--paper);color:var(--ink);font:400 1.2cqw var(--cp);padding:.7cqw 1cqw;border:.15cqw solid var(--ink)}
+.msg i{display:block;font:700 .95cqw var(--px);font-style:normal;color:#6a5a40}
+.msg.me{align-self:flex-end;background:var(--paper2)}
+.msg.sys{align-self:center;background:none;color:#8a8577;border:none;font:400 1.4cqw var(--vt)}
+.send{display:flex;gap:.8cqw}
+.send input{flex:1;font:400 1.3cqw var(--cp);background:var(--paper);border:.2cqw solid var(--ink);padding:.7cqw}
+.send button,.btn{font:700 1.3cqw var(--px);background:var(--red);color:var(--paper);border:.2cqw solid var(--ink);padding:.7cqw 1.4cqw;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.box{width:62cqw;max-height:40cqw;background:#3E2A4A;border:.3cqw solid var(--ink);padding:1.2cqw;box-shadow:1cqw 1cqw 0 rgba(0,0,0,.55);display:flex;flex-direction:column}
+.box.mgmt{background:#3A2E26}
+.tabs{display:flex;gap:.6cqw;margin-bottom:-.3cqw}
+.tab{font:700 1.3cqw var(--px);background:#2a1c33;color:var(--paper2);border:.2cqw solid var(--ink);border-bottom:none;padding:.6cqw 1.4cqw;cursor:pointer}
+.tab.on{background:var(--paper);color:var(--ink)}
+.pg{background:var(--paper);color:var(--ink);padding:1.8cqw;font:400 1.25cqw/1.45 var(--cp);overflow:auto;flex:1;min-height:0}
+.pg h2{font:700 1.6cqw var(--cp);margin:0 0 .4cqw}
+.pg .hint{color:#5a4f3a;font-size:1.1cqw;margin:0 0 1cqw}
+.bal{font:400 4cqw var(--vt);color:#3E2A4A}
+.pg table{width:100%;border-collapse:collapse}
+.pg td{border-bottom:.12cqw dashed #8a7d5e;padding:.45cqw .3cqw;vertical-align:middle}.pg td.r{text-align:right}
+.meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(12cqw,1fr));gap:.8cqw;margin-bottom:1.2cqw}
+.meter{background:var(--ink);color:var(--paper);padding:.7cqw 1cqw}
+.meter small{display:block;font:400 1cqw var(--px);color:var(--paper2)}
+.meter b{font:400 2.4cqw var(--vt)}
+.meter.warn b{color:#E0705F}
+.acts2{display:grid;grid-template-columns:1fr 1fr;gap:.8cqw}
+.a2{text-align:left;background:#3A2E26;color:var(--paper);border:.2cqw solid var(--ink);padding:.8cqw 1cqw;font:700 1.2cqw var(--px);cursor:pointer;box-shadow:.4cqw .4cqw 0 rgba(0,0,0,.35)}
+.a2 small{display:block;font:400 1.05cqw var(--cp);color:var(--paper2);margin-top:.2cqw}
+.a2 em{float:right;font:400 1.5cqw var(--vt);font-style:normal;color:var(--gold2)}
+.a2:hover{background:#4E3C2E}
+.a2.shady{background:#3a1c1c}.a2.shady:hover{background:#4e2222}
+.pg select{font:400 1.15cqw var(--cp);background:var(--paper2);border:.15cqw solid var(--ink);padding:.2cqw}
+.vs{display:flex;align-items:center;gap:1.2cqw;margin:1cqw 0;font:400 2cqw var(--vt)}
+.bar{flex:1;height:1.4cqw;background:#bdb293;border:.15cqw solid var(--ink);position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--red)}
+.panel{width:44cqw;background:#2E180F;border:.4cqw solid var(--gold);padding:2cqw;color:var(--gold2);box-shadow:1cqw 1cqw 0 rgba(0,0,0,.55)}
+.panel h2{font:700 2cqw var(--cz);margin:0 0 .4cqw;color:var(--gold2)}
+.panel p{font:400 1.2cqw var(--px);margin:0 0 1.4cqw;color:var(--paper2)}
+.cap{font:400 3.4cqw var(--vt);color:var(--gold2);margin-bottom:1cqw}
+.act{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--velvet);border:.2cqw solid var(--gold);color:var(--paper);font:700 1.4cqw var(--px);padding:1cqw 1.2cqw;margin-bottom:.8cqw;cursor:pointer}
+.act span{font:400 1.7cqw var(--vt);color:var(--gold2)}
+.act:hover{background:#8a2424}
+#camp{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1cqw;background:repeating-linear-gradient(90deg,#3B3D3A 0 6cqw,#2c2e2b 6cqw 6.4cqw),#3B3D3A;color:var(--paper);z-index:4;text-align:center}
+#camp.on{display:flex}
+#camp h1{font:900 8cqw var(--bs);margin:0;color:var(--paper);letter-spacing:.04em}
+#camp p{font:400 1.6cqw var(--cp);margin:0;max-width:50cqw;background:var(--ink);padding:1cqw 1.6cqw}
+#camp b{font:400 3.4cqw var(--vt);color:#E0705F}
+#lobby{position:absolute;inset:0;background:#2F3A34;display:none;grid-template-columns:1fr 1.05fr}
+#lobby.on{display:grid}
+.poster{position:relative;background:var(--paper);margin:3.4cqw;border:.35cqw solid var(--ink);box-shadow:1cqw 1cqw 0 rgba(0,0,0,.5);overflow:hidden;color:var(--ink)}
+.poster .band{position:absolute;left:-10cqw;top:22cqw;width:70cqw;height:7cqw;background:var(--red);transform:rotate(-24deg)}
+.poster h1{position:relative;font:900 9cqw/.9 var(--bs);margin:2.4cqw;letter-spacing:.02em}
+.poster .nation{position:absolute;left:2.4cqw;right:2.4cqw;bottom:5.4cqw;font:700 1.7cqw var(--cp);text-transform:uppercase}
+.poster .sub{position:absolute;left:2.4cqw;bottom:2.4cqw;font:400 1.2cqw var(--cp);max-width:30cqw}
+.room{padding:2cqw 3.4cqw 1.6cqw 0;display:flex;flex-direction:column;gap:.6cqw}
+.room h2{font:400 1.9cqw var(--vt);color:var(--lamp);margin:.2cqw 0 0;letter-spacing:.1em}
+.rowc{display:flex;gap:1.4cqw;align-items:center}
+.code{font:400 3.2cqw var(--vt);color:var(--paper);background:var(--ink);padding:0 1.2cqw;border:.25cqw solid var(--paper2)}
+.nation-in{font:700 1.4cqw var(--cp);background:var(--paper);color:var(--ink);border:.25cqw solid var(--ink);padding:.6cqw 1cqw;width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:.5cqw}
+.chip{font:400 1.05cqw var(--px);background:var(--ink);color:var(--paper2);border:.15cqw solid #3a3833;padding:.35cqw .8cqw;cursor:pointer}
+.chip:hover{border-color:var(--paper2)}
+.players{display:flex;flex-direction:column;gap:.45cqw}
+.pl{display:flex;justify-content:space-between;align-items:center;background:var(--ink);border:.2cqw solid #3a3833;padding:.25cqw 1.2cqw;font:700 1.3cqw var(--px);color:var(--paper)}
+.pl span{font:400 1.6cqw var(--vt);color:var(--paper2)}
+.pl.hl{border-color:var(--gold);background:#3a2a10}
+.pl.leader{border-color:var(--gold);background:var(--velvet)}.pl.leader span{color:var(--gold2)}
+.len{display:flex;gap:.6cqw}
+.len button{flex:1;font:700 1.15cqw var(--px);background:var(--ink);color:var(--paper2);border:.2cqw solid #3a3833;padding:.45cqw;cursor:pointer}
+.len button.on{border-color:var(--paper);color:var(--paper)}
+.len button small{display:block;font:400 1.25cqw var(--vt);color:#8a8577}
+.legend{max-width:1280px;width:calc(100vw - 32px);margin-top:20px;color:#8a8577;font:400 14px/1.6 var(--cp)}
+</style>
+</head>
+<body>
+<nav>
+  <button data-go="lobby">LOBBY</button>
+  <button data-go="minister" class="on">MINISTER'S DESK</button>
+  <select id="postSel" title="Which ministry to show"><option value="army">Army</option><option value="police">Secret Police</option><option value="treasury">Treasury</option><option value="propaganda">Propaganda</option></select>
+  <button data-go="leader">GREAT LEADER'S DESK</button>
+</nav>
+<div class="stage" id="stage">
+  <svg id="svg-minister" class="screen on" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg"></svg>
+  <svg id="svg-leader" class="screen" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div id="lobby">
+    <div class="poster"><div class="band"></div><h1>CABI-<br>NET</h1><div class="nation" id="posterNation"></div><div class="sub">One leader. Many ministers. Nobody stays in power forever.</div></div>
+    <div class="room">
+      <div class="rowc"><h2>ROOM</h2><div class="code">KOLM-146</div></div>
+      <h2>NAME OF THE NATION</h2>
+      <input class="nation-in" id="nationIn" maxlength="44" autocomplete="off">
+      <div class="chips" id="chips"></div>
+      <h2>CABINET · 5 OF 10</h2>
+      <div class="players" id="players"></div>
+      <h2>LENGTH OF THE GLORIOUS ERA</h2>
+      <div class="len" id="len"><button>SHORT<small>3 years · 13 min</small></button><button class="on">NORMAL<small>6 years · 26 min</small></button><button>LONG<small>10 years · 43 min</small></button></div>
+      <button class="btn" id="draw" style="font-size:1.5cqw;padding:1cqw">DRAW THE GREAT LEADER</button>
+    </div>
+  </div>
+  <div class="overlay" id="ov-report"><div class="sheet" id="sheet"></div><div class="stamps" id="stamps"></div><button class="close" data-close>CLOSE ✕</button></div>
+  <div class="overlay" id="ov-phone">
+    <div class="phone"><div class="lines" id="lines"><h3>SWITCHBOARD</h3></div>
+      <div class="convo"><div class="head"><span id="lineName"></span><span>THE LINE MAY BE TAPPED</span></div><div class="msgs" id="msgs"></div>
+        <form class="send" id="sendForm"><input id="msgIn" placeholder="Speak carefully…" autocomplete="off"><button>SEND</button></form></div></div>
+    <button class="close" data-close>HANG UP ✕</button>
+  </div>
+  <div class="overlay" id="ov-manage"><div class="box mgmt"><div class="pg" id="mgmt"></div></div><button class="close" data-close>CLOSE ✕</button></div>
+  <div class="overlay" id="ov-drawer">
+    <div class="box"><div class="tabs" id="dtabs"></div><div class="pg" id="dpage"></div></div>
+    <button class="close" data-close>SHUT THE DRAWER ✕</button>
+  </div>
+  <div class="overlay" id="ov-stats"><div class="box mgmt" style="width:76cqw;max-height:46cqw"><div class="pg" id="stats"></div></div><button class="close" data-close>CLOSE ✕</button></div>
+  <div class="overlay" id="ov-capital"><div class="panel"><h2>POLITICAL CAPITAL</h2><p>Every order has a price. Repeat an order too soon and the price doubles (paranoia tax).</p><div class="cap" id="capv"></div><div id="acts"></div></div><button class="close" data-close>CLOSE ✕</button></div>
+  <div id="camp"><h1>LABOUR CAMP</h1><p id="campWhy"></p><b id="campLeft"></b></div>
+  <div class="toast" id="toast"></div>
+</div>
+<div class="legend">Draft, not the final art. Click the objects: report stack, stamp, telephone, your ministry's machine (management), the drawer and ledger (coups and dirty deals). Switch ministry in the menu above. One game week passes every 5 seconds.</div>
+<script>
+const INK='#1C1B19',PAPER='#D9CFB4',PAPER2='#C4B998',RED='#A3312A',GOLD='#D4A437',GOLD2='#F0CF6A',GOLDD='#8A6514',OLIVE='#6B6B3A',OLIVED='#4F5130',STEEL='#4C5C63',LAMP='#E8D9A0',VELVET='#6E1A1A';
+const NS='http://www.w3.org/2000/svg';
+const STACK={'Pixelify Sans':"'Pixelify Sans',Menlo,monospace",'VT323':"'VT323',Menlo,monospace",'Courier Prime':"'Courier Prime','Courier New',monospace",'Big Shoulders Display':"'Big Shoulders Display',Impact,'Arial Narrow',sans-serif",'Cinzel':"'Cinzel',Georgia,serif"};
+const $=id=>document.getElementById(id);
+function el(p,tag,a){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e}
+function G(p,x,y,o={}){const g=el(p,'g',{transform:`translate(${x} ${y})`});if(o.obj){g.classList.add('obj');g.addEventListener('click',()=>CLICK[o.obj]&&CLICK[o.obj]())}return g}
+function R(p,x,y,w,h,fill,o={}){const tr=o.rot?`rotate(${o.rot} ${x+w/2} ${y+h/2})`:'';if(o.shadow)el(p,'rect',{x:x+o.shadow,y:y+o.shadow,width:w,height:h,rx:o.r||0,fill:'#000',opacity:.45,transform:tr});
+ return el(p,'rect',{x,y,width:w,height:h,rx:o.r||0,fill:fill||'none',stroke:o.stroke||'none','stroke-width':o.sw||3,opacity:o.op??1,transform:tr})}
+function E(p,x,y,w,h,fill,o={}){if(o.shadow)el(p,'ellipse',{cx:x+w/2+o.shadow,cy:y+h/2+o.shadow,rx:w/2,ry:h/2,fill:'#000',opacity:.45});
+ return el(p,'ellipse',{cx:x+w/2,cy:y+h/2,rx:w/2,ry:h/2,fill:fill||'none',stroke:o.stroke||'none','stroke-width':o.sw||3,opacity:o.op??1})}
+function T(p,x,y,s,font,size,fill,o={}){const t=el(p,'text',{x,y,'font-family':STACK[font]||font,'font-size':size,fill,'dominant-baseline':'hanging','text-anchor':o.anchor||'start','font-weight':o.weight||400,'letter-spacing':o.ls||0});
+ const lines=String(s).split('\n');if(lines.length===1)t.textContent=s;else lines.forEach((l,i)=>{const ts=el(t,'tspan',{x,dy:i?size*(o.lh||1):0});ts.textContent=l});
+ if(o.id)t.id=o.id;if(o.fit){t.setAttribute('textLength',o.fit);t.setAttribute('lengthAdjust','spacingAndGlyphs')}return t}
+function fitMax(t,max){t.removeAttribute('textLength');try{if(t.getComputedTextLength()>max){t.setAttribute('textLength',max);t.setAttribute('lengthAdjust','spacingAndGlyphs')}}catch(e){}}
+function sil(p,cx,top,s=1){const g=G(p,cx-55*s,top);const q=(x,y,w,h,c,o)=>R(g,x*s,y*s,w*s,h*s,c,o);
+ q(5,78,100,62,INK,{r:24*s});E(g,31*s,22*s,48*s,58*s,INK);q(21,18,68,10,INK);q(29,0,52,22,INK);q(49,6,12,10,GOLD);
+ [[28,96],[42,96],[28,110],[42,110],[70,96]].forEach(([x,y])=>q(x,y,10,10,GOLD));q(60,84,10,56,RED);return g}
+
+/* ---------- the four ministry machines ---------- */
+const MACHINE={
+ army(mp){R(mp,0,0,400,214,PAPER2,{stroke:INK,shadow:6});
+  [[30,40,130,80],[220,30,150,90],[120,130,170,70]].forEach(([x,y,a,b])=>E(mp,x,y,a,b,OLIVE,{op:.55}));
+  [[0,112,130,12],[118,124,130,12],[236,136,164,12]].forEach(([x,y,a,b])=>R(mp,x,y,a,b,STEEL));
+  for(let x=8;x<392;x+=26)R(mp,x,64,14,4,RED);T(mp,12,8,'OPERATIONAL MAP — TOP SECRET','Courier Prime',12,INK,{weight:700});
+  const tank=(x,y)=>{R(mp,x-2,y+16,48,8,INK);R(mp,x,y,44,18,OLIVED,{stroke:INK,sw:2});R(mp,x+12,y-10,20,12,OLIVED,{stroke:INK,sw:2});R(mp,x+30,y-6,24,4,INK)};
+  tank(70,150);tank(200,84);tank(300,166);[[160,40],[330,110],[60,96]].forEach(([x,y])=>E(mp,x,y,12,12,RED,{stroke:INK,sw:2}))},
+ police(mp){R(mp,20,40,360,170,'#3A3A36',{stroke:INK,r:8,shadow:6});
+  [[50,58],[240,58]].forEach(([x,y])=>{E(mp,x,y,110,110,'#2A2A28',{stroke:INK});E(mp,x+40,y+40,30,30,PAPER2,{stroke:INK,sw:2});
+   for(let i=0;i<3;i++){const a=i/3*Math.PI*2;E(mp,x+49+Math.cos(a)*34,y+49+Math.sin(a)*34,12,12,'#4a4a44')}});
+  R(mp,105,160,190,4,'#5A4030');R(mp,150,180,100,22,LAMP,{stroke:INK,sw:2});R(mp,196,182,3,18,RED,{rot:25});
+  E(mp,34,180,14,14,RED);T(mp,52,181,'REC','VT323',16,'#E0705F');
+  el(mp,'path',{d:'M150 52 Q200 -30 250 52',stroke:INK,'stroke-width':10,fill:'none'});R(mp,136,36,28,44,INK,{r:8});R(mp,236,36,28,44,INK,{r:8});
+  R(mp,300,2,96,30,'#C9A86A',{stroke:INK,sw:2,rot:4});T(mp,312,10,'FILES','Courier Prime',12,INK,{weight:700})},
+ treasury(mp){R(mp,20,70,250,136,'#4F5A4A',{stroke:INK,r:6,shadow:6});E(mp,40,20,90,90,'#3A3A36',{stroke:INK});E(mp,150,20,90,90,'#3A3A36',{stroke:INK});
+  E(mp,72,52,26,26,PAPER2,{stroke:INK,sw:2});E(mp,182,52,26,26,PAPER2,{stroke:INK,sw:2});R(mp,264,40,12,100,INK);E(mp,258,22,24,24,RED,{stroke:INK,sw:2});
+  R(mp,60,150,170,30,'#2A2E26',{stroke:INK,sw:2});T(mp,145,156,'STATE MINT','Courier Prime',14,PAPER2,{anchor:'middle',weight:700});
+  for(let i=3;i>=0;i--)R(mp,292+i*4,120-i*8,100,50,'#7A8C5A',{stroke:INK,sw:2});T(mp,342,94,'₲ 1000','Courier Prime',14,INK,{anchor:'middle',weight:700});
+  R(mp,300,20,90,44,'#7A8C5A',{stroke:INK,sw:2,rot:-14})},
+ propaganda(mp){R(mp,120,0,160,96,PAPER,{stroke:INK,sw:2});T(mp,200,12,'RECORD\nHARVEST!','Big Shoulders Display',26,INK,{anchor:'middle',weight:900,lh:.95});
+  R(mp,60,84,280,24,'#2A2A28',{stroke:INK,r:6});R(mp,40,104,320,106,'#3A3A36',{stroke:INK,r:14,shadow:6});
+  for(let r=0;r<3;r++)for(let c=0;c<9;c++)E(mp,64+c*30+(r%2)*12,118+r*24,20,20,PAPER2,{stroke:INK,sw:2});R(mp,130,192,140,12,PAPER2,{stroke:INK,sw:2})}
+};
+
+/* ---------- desk ---------- */
+function desk(svg,th){
+ svg.innerHTML='';const d=el(svg,'defs',{});const rg=el(d,'radialGradient',{id:'vig-'+th.key,cx:'50%',cy:'52%',r:'72%'});
+ el(rg,'stop',{offset:'60%','stop-color':'#000','stop-opacity':0});el(rg,'stop',{offset:'100%','stop-color':'#000','stop-opacity':.6});
+ R(svg,0,0,1280,720,th.wall);R(svg,0,272,1280,28,th.wain);R(svg,0,300,1280,420,th.desk);
+ [380,470,560,650].forEach(y=>R(svg,0,y,1280,3,th.plank));R(svg,0,300,1280,6,th.edge);R(svg,0,694,1280,26,th.edge);
+ E(svg,240,320,800,360,LAMP,{op:.07});
+ const hud=G(svg,0,0);R(hud,0,0,1280,44,INK);T(hud,24,12,'','Pixelify Sans',20,th.titleCol,{weight:700,ls:1,id:'nation-'+th.key});
+ T(hud,640,9,'','VT323',28,LAMP,{anchor:'middle',id:'date-'+th.key,fit:430});T(hud,1256,8,'','VT323',30,th.hudCol,{anchor:'end',id:'hudr-'+th.key});
+ if(th.leader){
+  const m=G(svg,550,56,{obj:'mirror'});E(m,0,0,180,214,'#9FB0B5',{stroke:GOLD,sw:8});E(m,18,18,144,178,'#C9D4D6');const s=sil(m,90,50);s.setAttribute('opacity',.85);
+  R(m,40,190,100,26,GOLDD,{stroke:INK});T(m,90,192,'MOST BELOVED','VT323',22,GOLD2,{anchor:'middle'});
+  const b=G(svg,100,64,{obj:'medals'});R(b,0,0,210,196,'#2E180F',{stroke:GOLD,sw:6,shadow:6});
+  for(let r=0;r<3;r++)for(let c=0;c<5;c++){R(b,22+c*36,20+r*46,10,12,RED);E(b,17+c*36,30+r*46,20,20,GOLD,{stroke:GOLDD,sw:2})}
+  T(b,105,164,'40 MEDALS · ALL DESERVED','Courier Prime',12,GOLD2,{anchor:'middle',weight:700});
+ }else{
+  const fr=G(svg,550,58,{obj:'portrait'});R(fr,0,0,180,212,GOLD,{stroke:INK,sw:4,shadow:6});R(fr,18,18,144,150,VELVET);sil(fr,90,36);
+  R(fr,40,178,100,28,GOLDD,{stroke:INK});T(fr,90,178,'146%','VT323',28,GOLD2,{anchor:'middle'});
+  const po=G(svg,110,62,{obj:'poster'});const cp=el(d,'clipPath',{id:'pc'});el(cp,'rect',{x:0,y:0,width:190,height:204});
+  R(po,6,6,190,204,'#000',{op:.45});const pin=el(po,'g',{'clip-path':'url(#pc)'});R(pin,0,0,190,204,PAPER);R(pin,-60,118,340,70,RED,{rot:-22});
+  T(pin,14,14,'WORK.\nOBEY.\nAPPLAUD.','Big Shoulders Display',40,INK,{weight:900,lh:.95});T(pin,14,182,'','Courier Prime',10,INK,{weight:700,id:'posterNation-'+th.key});
+  R(po,0,0,190,204,null,{stroke:INK});
+ }
+ const ch=G(svg,344,74,{obj:'stats'});R(ch,0,0,180,178,th.leader?'#2E180F':PAPER,{stroke:th.leader?GOLD:INK,sw:th.leader?5:3,shadow:6});
+ const cc=th.leader?GOLD2:INK;T(ch,90,10,'STATE OF THE NATION','Courier Prime',11,cc,{anchor:'middle',weight:700});R(ch,18,30,144,2,cc);
+ [22,34,50,72,104].forEach((h,i)=>R(ch,22+i*28,140-h,20,h,i===4?(th.leader?GOLD:RED):(th.leader?GOLDD:'#8a7d5e'),{stroke:th.leader?INK:'none',sw:1}));
+ R(ch,18,140,144,2,cc);el(ch,'path',{d:'M30 116 L58 102 L86 88 L114 66 L150 36',stroke:th.leader?GOLD2:RED,'stroke-width':4,fill:'none'});el(ch,'path',{d:'M140 34 L154 32 L150 46',stroke:th.leader?GOLD2:RED,'stroke-width':4,fill:'none'});
+ T(ch,90,150,'EVERYTHING IS UP','VT323',18,cc,{anchor:'middle'});
+ const w=G(svg,980,62);R(w,0,0,190,196,INK);R(w,10,10,170,176,STEEL);E(w,120,26,34,34,LAMP,{op:.6});[50,92,134].forEach(x=>R(w,x,10,6,176,INK));
+ if(th.leader){R(w,-26,-6,40,210,VELVET,{stroke:INK});R(w,176,-6,40,210,VELVET,{stroke:INK});R(w,-30,110,48,10,GOLD);R(w,172,110,48,10,GOLD)}
+ const st=G(svg,70,350,{obj:'reports'});for(let i=4;i>=1;i--)R(st,i*5,i*5,220,260,i%2?PAPER2:PAPER,{stroke:INK});
+ R(st,0,0,220,260,PAPER,{stroke:INK,shadow:6});T(st,16,16,'','Courier Prime',16,INK,{weight:700,id:'stack-title-'+th.key});
+ T(st,16,40,'To: '+th.plateLower,'Courier Prime',12,INK);for(let i=0;i<7;i++)R(st,16,72+i*18,i===6?110:186,4,PAPER2);
+ R(st,118,206,88,30,null,{stroke:RED});T(st,162,212,'URGENT','Courier Prime',15,RED,{anchor:'middle',weight:700});
+ E(st,196,-16,40,40,RED,{stroke:INK});T(st,216,-9,'','Pixelify Sans',22,PAPER,{anchor:'middle',weight:700,id:'count-'+th.key});
+ R(st,0,280,230,30,INK);T(st,115,284,'','VT323',22,RED,{anchor:'middle',id:'timer-'+th.key,fit:206});
+ const sp=G(svg,340,530,{obj:'reports'});R(sp,0,70,120,70,INK,{r:6,shadow:5});R(sp,10,80,100,50,RED,{r:4});
+ const sc=th.leader?GOLD:'#7A2A22';R(sp,130,60,70,36,'#3A2E26',{stroke:INK});R(sp,150,16,30,48,sc,{stroke:INK,r:6});E(sp,144,0,42,30,sc,{stroke:INK});
+ if(th.leader){
+  const bk=G(svg,480,326,{obj:'decree'});R(bk,-10,-6,420,222,VELVET,{stroke:GOLD,sw:4,shadow:8});R(bk,0,0,200,206,PAPER,{stroke:GOLDD});R(bk,200,0,200,206,PAPER,{stroke:GOLDD});R(bk,196,0,8,206,GOLDD);
+  T(bk,18,16,'DECREE Nº 1','Cinzel',17,INK,{weight:700});T(bk,18,50,'Tuesday is hereby\nrenamed in honour\nof the Great Leader.','Courier Prime',13,INK,{lh:1.4});
+  T(bk,222,120,'SIGNED:','Courier Prime',12,INK,{weight:700});R(bk,222,150,150,3,INK);R(bk,250,150,130,10,GOLD,{stroke:INK,sw:2,rot:22});
+  const seal=G(svg,770,548,{obj:'capital'});E(seal,10,0,90,90,RED,{stroke:INK,sw:4,shadow:5});E(seal,22,12,66,66,null,{stroke:'#7A2A22',sw:4});
+  T(seal,55,26,'','Pixelify Sans',34,GOLD2,{anchor:'middle',weight:700,id:'seal-cap'});T(seal,55,94,'CAPITAL','VT323',22,GOLD2,{anchor:'middle'});
+ }else{
+  const mp=G(svg,480,326,{obj:'manage'});MACHINE[th.post](mp);
+  const tag=G(svg,600,548,{obj:'manage'});R(tag,0,0,160,30,INK,{stroke:PAPER2,sw:2});T(tag,80,6,'MANAGE ▸','Pixelify Sans',16,PAPER,{anchor:'middle',weight:700});
+ }
+ const ph=G(svg,950,360,{obj:'phone'});const pc=th.leader?GOLD:INK,pc2=th.leader?GOLDD:'#2A2A28';
+ R(ph,0,60,220,100,pc,{stroke:INK,sw:4,r:10,shadow:6});R(ph,40,22,140,30,pc2,{stroke:INK,r:12});R(ph,4,10,54,54,pc2,{stroke:INK,r:14});R(ph,162,10,54,54,pc2,{stroke:INK,r:14});
+ E(ph,70,70,80,80,th.leader?GOLDD:'#3A3A36',{stroke:INK});for(let i=0;i<8;i++){const a=i/8*Math.PI*2;E(ph,104+Math.cos(a)*26,104+Math.sin(a)*26,12,12,th.leader?GOLD2:'#6A6A62')}
+ E(ph,100,100,20,20,RED);E(ph,186,-16,40,40,RED,{stroke:INK});T(ph,206,-9,'2','Pixelify Sans',22,PAPER,{anchor:'middle',weight:700});
+ const np=G(svg,920,578,th.leader?{}:{obj:'manage'});R(np,0,0,280,50,th.leader?GOLD:GOLDD,{stroke:INK,shadow:4});T(np,140,14,th.plate,'Cinzel',17,th.leader?INK:GOLD2,{anchor:'middle',weight:700,fit:th.plate.length>22?250:undefined});
+ if(!th.leader)E(svg,812,600,66,42,null,{stroke:th.plank,sw:5});
+ const dr=G(svg,560,694,{obj:'drawer'});R(dr,0,0,240,26,th.plank,{stroke:INK,sw:2});R(dr,90,9,60,8,GOLDD);
+ const lg=G(svg,606,660,{obj:'drawer'});R(lg,0,0,124,36,'#3E2A4A',{stroke:INK});T(lg,62,9,'LEDGER','Pixelify Sans',16,PAPER,{anchor:'middle',weight:700});
+ el(svg,'text',{x:640,y:676,'text-anchor':'middle','font-family':STACK['VT323'],'font-size':18,fill:'#E0705F',id:'coupTag-'+th.key});
+ el(svg,'rect',{x:0,y:0,width:1280,height:720,fill:`url(#vig-${th.key})`,'pointer-events':'none'});
+}
+
+/* ---------- data ---------- */
+const POSTS={army:{name:'Army',plate:'MINISTER OF THE ARMY',lower:'Minister of the Army',res:'tanks',power:3},
+ police:{name:'Secret Police',plate:'MINISTER OF SECRET POLICE',lower:'Minister of Secret Police',res:'arrests',power:3},
+ treasury:{name:'Treasury',plate:'MINISTER OF THE TREASURY',lower:'Minister of the Treasury',res:'money',power:2},
+ propaganda:{name:'Propaganda',plate:'MINISTER OF PROPAGANDA',lower:'Minister of Propaganda',res:'public opinion',power:2}};
+const NATIONS=["People's Republic of Kolmia","Glorious Empire of Vostrania","United Provinces of Zemblaria","Most Democratic Republic of Ostrovia","Eternal Sultanate of Grand Pevnia"];
+const S={nation:NATIONS[0],week:162,total:312,cap:12,ledger:1240,traces:2,suspicion:20,inPower:212,used:{},screen:'minister',camp:0,campWhy:'',
+ log:[['Week 140','Parade budget "rounding"',300],['Week 151','Tank sold for scrap',80],['Week 158','Gift from a grateful contractor',860]],
+ roles:{You:'army',Max:'police',Anna:'treasury',Lev:'propaganda',Ivo:'leader'},favour:{},files:{},coup:null,
+ m:{army:{tanks:212,loyalty:64,capital:1,parade:40},police:{files:3,tapped:0,arrests:0,realMood:41},treasury:{budget:5400,inflation:3,printed:0},propaganda:{mood:99.8,election:146,headline:'RECORD HARVEST!'}}};
+const MONTHS=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+function dateStr(){const day=S.week*7+73;const y=Math.floor(day/364)+1,d=day%364,m=Math.min(11,Math.floor(d/30.34));return `${Math.floor(d-m*30.34)+1} ${MONTHS[m]} · YEAR ${y} OF THE GLORIOUS ERA`}
+const myPost=()=>S.roles.You;
+const others=()=>Object.entries(S.roles).filter(([p,r])=>p!=='You'&&r!=='leader');
+const leaderName=()=>Object.entries(S.roles).find(([,r])=>r==='leader')[0];
+const DOCS=[
+ {t:'REPORT Nº 4471',from:'Governor of Kolm province',due:3,body:'The village of Kolm refuses to pay the grain tax. The villagers say there is no grain. Our statistics say there is a record harvest.',note:'Pencilled in the margin: a clerk offers to "lose" the file for 80.',opts:[['SEND TANKS','Unrest +3 · Leader pleased'],['SEND A LETTER','Nothing happens, slowly'],['LOSE THE FILE','+80 to your ledger · a trace is left',80]]},
+ {t:'REPORT Nº 4472',from:'Ministry of Statues (copy to all ministries)',due:6,body:'Request for 2,000 to build a statue of the Great Leader. The previous statue is of the previous Great Leader.',opts:[['APPROVED','Leader pleased · suspicion −3',0,-3],['MELT THE OLD ONE','The old Leader remembers'],['REJECTED','Leader notices · suspicion +5',0,5]]},
+ {t:'REPORT Nº 4473',from:'Anonymous (very loyal) citizen',due:8,body:'The Minister of Propaganda was seen smiling during the national anthem. The smile did not look patriotic.',opts:[['FORWARD TO POLICE','Propaganda is investigated'],['KEEP IT','You now have leverage on Propaganda'],['BURN IT','Propaganda owes you a favour']]},
+ {t:'REPORT Nº 4474',from:'Office of the Great Leader',due:4,body:'The Great Leader requests 300 tanks for the birthday parade. The army has 212 tanks.',note:'Cardboard tanks cost 5 each.',opts:[['CARDBOARD TANKS','+40 to your ledger · risky',40],['ALL 212 TANKS','No tanks at the borders for a month'],['A SMALLER PARADE','Suspicion +5',0,5]]},
+ {t:'REPORT Nº 4475',from:'Ministry of Weather',due:5,body:'It rained during the Leader\'s speech. The Ministry of Weather blames artillery practice.',opts:[['ADMIT IT','Suspicion +2',0,2],['BLAME THE CLOUDS','The clouds are arrested'],['BLAME WEATHER','The Weather minister is nervous']]}];
+let docs=DOCS.map(d=>({...d}));
+const LINES=[
+ {n:'CABINET LINE',s:'public · everyone',m:[['Anna','Budget meeting moved to Tuesday. Sorry, to Leaderday.'],['Ivo','I am watching all of you. Lovingly.']]},
+ {n:'MAX',s:'private',m:[['Max','Are you free tonight?'],['Max','I have files. You have tanks.']]},
+ {n:'UNKNOWN NUMBER',s:'private · untraced',m:[['???','We need to talk. Not on this line.']]},
+ {n:'"BIRTHDAY PARTY"',s:'group · conspiracy',m:[['Lev','The cake needs 2 more ingredients.'],['Anna','I can bring the money. Who brings the tanks?']]}];
+let lineI=0;
+
+/* ---------- common ---------- */
+let toastT;function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800)}
+function closeAll(){document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('show'))}
+function openOv(id){closeAll();$(id).classList.add('show')}
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.overlay').classList.remove('show'));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function money(v){S.ledger+=v;return v}
+function trace(n,what){S.traces=clamp(S.traces+n,0,10)}
+function susp(n){S.suspicion=clamp(S.suspicion+n,0,100)}
+function logIt(what,v){S.log.unshift([`Week ${S.week}`,what,v])}
+
+function build(){const p=myPost()==='leader'?'army':myPost();const P=POSTS[p];$('postSel').value=p;
+ desk($('svg-minister'),{key:'m',post:p,wall:'#2F3A34',wain:'#26302B',desk:'#5A4636',edge:'#3A2E26',plank:'#4E3C2E',titleCol:PAPER,hudCol:PAPER2,plate:P.plate,plateLower:P.lower});
+ desk($('svg-leader'),{key:'l',leader:true,wall:'#4A1414',wain:GOLD,desk:'#3A1F14',edge:GOLD,plank:'#2E180F',titleCol:GOLD2,hudCol:GOLD2,plate:'THE GREAT LEADER',plateLower:'the Great Leader'});refresh()}
+function refresh(){['m','l'].forEach(k=>{const n=$('nation-'+k);n.textContent=S.nation.toUpperCase();fitMax(n,400);$('date-'+k).textContent=dateStr();$('count-'+k).textContent=docs.length;
+  const d=docs[0];$('timer-'+k).textContent=d?`NEXT EXPIRES IN ${d.due} WEEK${d.due===1?'':'S'}`:'DESK IS CLEAR';$('stack-title-'+k).textContent=d?d.t:'NOTHING TO SIGN';
+  $('coupTag-'+k).textContent=S.coup&&S.coup.weeks!=null?`· COUP IN ${S.coup.weeks} WEEKS ·`:''});
+ const pn=$('posterNation-m');if(pn){pn.textContent='BY ORDER OF '+S.nation.toUpperCase();fitMax(pn,164)}
+ $('hudr-m').textContent=`WEEK ${S.week} OF ${S.total}`;$('hudr-l').textContent=`IN POWER: ${S.inPower} DAYS`;$('seal-cap').textContent=S.cap;$('posterNation').textContent=S.nation}
+
+/* ---------- reports ---------- */
+function showDoc(){const d=docs[0],sh=$('sheet');sh.classList.remove('gone');
+ if(!d){sh.innerHTML='<h2>THE DESK IS CLEAR</h2><div class="meta">For now.</div><p>New reports arrive every few weeks.</p>';$('stamps').innerHTML='';return}
+ sh.innerHTML=`<div class="due">${d.due} WEEKS LEFT</div><h2>${d.t}</h2><div class="meta">${S.nation}<br>From: ${d.from}<br>To: ${S.screen==='leader'?'the Great Leader':POSTS[myPost()==='leader'?'army':myPost()].lower}</div><p>${d.body}</p>${d.note?`<div class="note">${d.note}</div>`:''}`;
+ const box=$('stamps');box.innerHTML='';d.opts.forEach(([lab,eff,m,s])=>{const b=document.createElement('button');b.className='stamp';b.innerHTML=`<b>${lab}</b>${eff}`;b.onclick=()=>stamp(lab,eff,m,s);box.appendChild(b)})}
+function stamp(lab,eff,m,s){const sh=$('sheet');const mk=document.createElement('div');mk.className='mark';const r=(Math.random()*16-8).toFixed(1);
+ mk.style.setProperty('--r',r+'deg');mk.style.transform=`rotate(${r}deg)`;mk.style.left=(18+Math.random()*30)+'%';mk.style.bottom=(8+Math.random()*14)+'%';mk.textContent=lab;sh.appendChild(mk);
+ $('stamps').querySelectorAll('button').forEach(b=>b.disabled=true);if(m){money(m);trace(1);logIt(lab.toLowerCase(),m)}if(s)susp(s);
+ setTimeout(()=>{toast(eff);sh.classList.add('gone');setTimeout(()=>{docs.shift();refresh();showDoc()},380)},650)}
+
+/* ---------- phone ---------- */
+function renderLines(){const box=$('lines');box.querySelectorAll('.line').forEach(x=>x.remove());
+ LINES.forEach((l,i)=>{const b=document.createElement('button');b.className='line'+(i===lineI?' on':'');b.innerHTML=`${l.n}<small>${l.s}</small>`;b.onclick=()=>{lineI=i;renderLines();renderMsgs()};box.appendChild(b)})}
+function renderMsgs(){const l=LINES[lineI];$('lineName').textContent=l.n;const box=$('msgs');box.innerHTML='';
+ l.m.forEach(([who,txt])=>{const d=document.createElement('div');d.className='msg'+(who==='You'?' me':who==='sys'?' sys':'');d.innerHTML=who==='sys'?txt:`<i>${who}</i>${txt}`;box.appendChild(d)});box.scrollTop=box.scrollHeight}
+$('sendForm').onsubmit=e=>{e.preventDefault();const v=$('msgIn').value.trim();if(!v)return;LINES[lineI].m.push(['You',v]);$('msgIn').value='';
+ if(Math.random()<.4)LINES[lineI].m.push(['sys','· click · the line crackles ·']);renderMsgs()};
+function say(lineIdx,who,txt){LINES[lineIdx].m.push([who,txt])}
+
+/* ---------- ministry management ---------- */
+const MGMT={
+ army:{title:'ARMY MANAGEMENT',hint:'Tanks are what take the palace. Move them carefully: every move is seen by someone.',
+  meters:m=>[['Tanks',m.tanks],['Loyal to you',m.loyalty+'%'],['Divisions in the capital',m.capital+' of 3'],['Parade readiness',m.parade+'%']],
+  acts:[['Move a division to the capital','Coup strength +1 · suspicion +12',true,m=>{if(m.capital>=3)return'All divisions are already in the capital';m.capital++;susp(12);return'Tank tracks appear on the capital\'s main street'}],
+   ['Pay the officers yourself','−100 from your ledger · loyalty +8',false,m=>{if(S.ledger<100)return'Your ledger is too thin';money(-100);logIt('officers\' "bonus"',-100);m.loyalty=clamp(m.loyalty+8,0,100);return'The officers salute a little more warmly'}],
+   ['Sell a tank for scrap','+80 to your ledger · a trace is left',true,m=>{m.tanks--;money(80);trace(1);logIt('tank sold for scrap',80);return'Tank Nº '+(300+m.tanks)+' never existed'}],
+   ['Rehearse the parade','Suspicion −6 · parade readiness +20',false,m=>{m.parade=clamp(m.parade+20,0,100);susp(-6);return'The Leader watches from the balcony, pleased'}]]},
+ police:{title:'SECRET POLICE MANAGEMENT',hint:'You know everything. Decide what the Leader is allowed to know.',
+  meters:m=>[['Files on ministers',m.files],['Lines tapped',m.tapped],['Arrests this year',m.arrests],['Real mood of the people',m.realMood+'%']],
+  acts:[['Tap the "Birthday party" line','You will hear the conspiracy group',false,m=>{m.tapped++;say(3,'sys','· a faint click ·');return'Headphones on. The cake is not a cake'}],
+   ['Open a file on a minister','Leverage for blackmail later',false,m=>{const t=others()[Math.floor(Math.random()*others().length)][0];S.files[t]=true;m.files++;return`New file: ${t} keeps a goat in the ministry`}],
+   ['Lose a file for a fee','+120 to your ledger · a trace is left',true,m=>{if(m.files<1)return'No files left to lose';m.files--;money(120);trace(1);logIt('a file was "lost"',120);return'The archive is suddenly lighter'}],
+   ['Report the real mood to the Leader','Honest. Dangerous. Suspicion +8',false,m=>{susp(8);return`The Leader hears "${m.realMood}%" and goes quiet`}]]},
+ treasury:{title:'TREASURY MANAGEMENT',hint:'Money buys loyalty, tanks and silence. Everyone wants some of yours.',
+  meters:m=>[['State budget','₲ '+m.budget],['Inflation',m.inflation+'%'],['Money printed',m.printed]],
+  acts:[['Print money','Budget +1,000 · inflation +4%',false,m=>{m.budget+=1000;m.printed++;m.inflation+=4;return'The press runs all night. Bread costs more tomorrow'}],
+   ['Skim the budget','+200 to your ledger · two traces',true,m=>{m.budget-=200;money(200);trace(2);logIt('budget "rounding"',200);return'A rounding error, officially'}],
+   ['Fund a new palace wing','Budget −1,500 · suspicion −10',false,m=>{m.budget-=1500;susp(-10);return'The Leader loves the new golden toilet'}],
+   ['Cook the books','−50 from your ledger · traces −2',true,m=>{if(S.ledger<50)return'Your ledger is too thin';money(-50);trace(-2);logIt('accountant\'s fee',-50);return'The numbers now add up. Somehow'}]]},
+ propaganda:{title:'PROPAGANDA MANAGEMENT',hint:'You decide what is true today. The election result must only go up.',
+  meters:m=>[['Official mood',m.mood+'%'],['Last election result',m.election+'%'],['Today\'s headline',m.headline]],
+  acts:[['Headline: "Record harvest!"','Official mood +0.1%',false,m=>{m.headline='RECORD HARVEST!';m.mood=+(m.mood+.1).toFixed(1);return'Nobody has seen the harvest. Everyone celebrates it'}],
+   ['Headline: something true','Real mood +5 · suspicion +10',false,m=>{m.headline='SOMETHING TRUE';S.m.police.realMood+=5;susp(10);return'People read it twice. So does the Leader'}],
+   ['Raise the election result','Suspicion −8',false,m=>{m.election+=Math.floor(30+Math.random()*60);susp(-8);return`The Leader won with ${m.election}%. No explanation needed`}],
+   ['Publish a paid article','+150 to your ledger · a trace is left',true,m=>{money(150);trace(1);logIt('paid article',150);return'"The finest cement in the nation" — a grateful contractor'}],
+   ['Smear a minister','Their next coup gets harder',true,m=>{const t=others()[Math.floor(Math.random()*others().length)][0];return`Front page: ${t} was seen smiling during the anthem`}]]}};
+function showManage(){const p=myPost()==='leader'?'army':myPost(),M=MGMT[p],m=S.m[p];
+ $('mgmt').innerHTML=`<h2>${M.title}</h2><p class="hint">${M.hint}</p><div class="meters">${M.meters(m).map(([k,v])=>`<div class="meter"><small>${k}</small><b>${v}</b></div>`).join('')}</div><div class="acts2" id="macts"></div>`;
+ M.acts.forEach(([n,d,shady,fn])=>{const b=document.createElement('button');b.className='a2'+(shady?' shady':'');b.innerHTML=`${n}<small>${d}</small>`;b.onclick=()=>{toast(fn(m));refresh();showManage()};$('macts').appendChild(b)})}
+
+/* ---------- secret drawer: ledger, coup, dirty deals ---------- */
+let dTab='coup';
+function drawerTabs(){$('dtabs').innerHTML=[['coup','COUP PLAN'],['deals','DIRTY DEALS'],['ledger','LEDGER']].map(([k,n])=>`<button class="tab ${k===dTab?'on':''}" data-t="${k}">${n}</button>`).join('');
+ $('dtabs').querySelectorAll('.tab').forEach(b=>b.onclick=()=>{dTab=b.dataset.t;showDrawer()})}
+function riskMeters(){return `<div class="meters"><div class="meter"><small>Ledger</small><b>₲ ${S.ledger.toLocaleString('en')}</b></div><div class="meter ${S.traces>=4?'warn':''}"><small>Traces of corruption</small><b>${S.traces} / 10</b></div><div class="meter ${S.suspicion>=60?'warn':''}"><small>Leader's suspicion of you</small><b>${S.suspicion}%</b></div></div>`}
+function coupNumbers(){const c=S.coup||{joined:{}};const mine=POSTS[myPost()]?.power||0;const bonusCap=myPost()==='army'?S.m.army.capital:0;
+ let str=mine+bonusCap;for(const p in c.joined)if(c.joined[p]==='joins'||c.joined[p]==='betray')str+=POSTS[S.roles[p]].power;
+ const loyal=others().filter(([p])=>!(c.joined[p]==='joins'||c.joined[p]==='betray')).length;const def=4+loyal+Math.round(S.suspicion/20);return{str,def}}
+function showDrawer(){drawerTabs();const pg=$('dpage');
+ if(dTab==='ledger'){pg.innerHTML=`<h2>SECRET LEDGER · FOREIGN ACCOUNT</h2><div class="bal">₲ ${S.ledger.toLocaleString('en')}</div><table>${S.log.slice(0,8).map(([w,what,v])=>`<tr><td>${w}</td><td>${what}</td><td class="r">${v>0?'+':''}${v}</td></tr>`).join('')}</table>`;return}
+ if(dTab==='deals'){pg.innerHTML=`<h2>DIRTY DEALS</h2><p class="hint">Nothing here is written down. Except in the ledger.</p>${riskMeters()}<div class="acts2" id="deals"></div>`;
+  const tgt=()=>`<select class="tsel">${others().map(([p,r])=>`<option value="${p}">${p} · ${POSTS[r].name}</option>`).join('')}</select>`;
+  const DEALS=[['Bribe a minister','−150 · they are more likely to join your coup',true,t=>{if(S.ledger<150)return'Your ledger is too thin';money(-150);logIt('envelope for '+t,-150);S.favour[t]=true;return`${t} accepts the envelope. ${t} owes you`}],
+   ['Blackmail a minister','Needs a file on them · they join, but hate you',true,t=>{if(!S.files[t])return`You have no file on ${t}. Ask the Secret Police`;S.favour[t]='forced';return`${t} reads the file and goes pale`}],
+   ['Spread a rumour','Free · the target looks suspicious to the Leader',true,t=>`Rumour: ${t} has a suitcase packed`],
+   ['Tip off the Great Leader','+200 · suspicion −20 · you betray the plotters',true,()=>{money(200);logIt('reward for loyalty',200);susp(-20);if(S.coup){S.coup=null;say(3,'sys','· the line goes dead ·')}return'The Leader thanks you. Someone will disappear tonight'}],
+   ['Hide your traces','−100 · traces −2',false,()=>{if(S.ledger<100)return'Your ledger is too thin';money(-100);trace(-2);logIt('shredder rental',-100);return'The shredder works overtime'}],
+   ['Move money abroad','−10% fee · safe even if you are purged',false,()=>{const fee=Math.round(S.ledger*.1);money(-fee);logIt('transfer fee',-fee);S.safe=true;return'Your money now lives in a quiet mountain bank'}]];
+  DEALS.forEach(([n,d,needsT,fn],i)=>{const b=document.createElement('div');b.className='a2 shady';const needs=fn.length>0;b.innerHTML=`${n}<small>${d}</small>${needs?`<div style="margin-top:.5cqw;display:flex;gap:.6cqw">${tgt()}<button class="btn" style="font-size:1cqw;padding:.3cqw .8cqw">DO IT</button></div>`:''}`;
+   if(needs)b.querySelector('button').onclick=()=>{toast(fn(b.querySelector('select').value));refresh();showDrawer()};else{b.style.cursor='pointer';b.onclick=()=>{toast(fn());refresh();showDrawer()}}
+   $('deals').appendChild(b)});return}
+ const c=S.coup;const {str,def}=coupNumbers();
+ pg.innerHTML=`<h2>COUP PLAN · "BIRTHDAY PARTY"</h2><p class="hint">Invite ministers. Each one brings their ministry's power. The Leader (${leaderName()}) defends with every loyal minister and the palace guard. One traitor ruins everything.</p>
+  <table id="ctab">${others().map(([p,r])=>{const st=c?.joined?.[p];const label=!st?'not asked':st==='wait'?'thinking…':st==='no'?'refused':'joins';
+   return `<tr><td><b>${p}</b></td><td>${POSTS[r].name}</td><td>brings ${POSTS[r].res} (+${POSTS[r].power})</td><td class="r">${S.favour[p]?'<small>owes you · </small>':''}${label}</td><td class="r">${!st?`<button class="btn" data-inv="${p}" style="font-size:1cqw;padding:.3cqw .8cqw">INVITE</button>`:''}</td></tr>`}).join('')}</table>
+  <div class="vs">YOU ${str}<div class="bar"><i style="width:${Math.round(100*str/(str+def+2))}%"></i></div>~${def-1}–${def+2} LEADER</div>
+  <p class="hint">Plus the real mood of the people, which nobody knows exactly. Your own ${POSTS[myPost()].res} count +${POSTS[myPost()].power}${myPost()==='army'?`, divisions in the capital +${S.m.army.capital}`:''}.</p>
+  ${c&&c.weeks!=null?`<button class="btn" disabled>COUNTDOWN RUNNING · ${c.weeks} WEEKS</button> <button class="btn" id="abort" style="background:#3A2E26">CALL IT OFF</button>`:`<button class="btn" id="launch">START THE COUNTDOWN · 6 WEEKS</button>`}`;
+ pg.querySelectorAll('[data-inv]').forEach(b=>b.onclick=()=>invite(b.dataset.inv));
+ if($('launch'))$('launch').onclick=()=>{S.coup=S.coup||{joined:{}};S.coup.weeks=6;say(3,'You','The party starts in 6 weeks. Bring presents.');refresh();showDrawer();toast('The countdown has started. Act normal')};
+ if($('abort'))$('abort').onclick=()=>{S.coup.weeks=null;refresh();showDrawer();toast('The party is postponed')}}
+function invite(p){S.coup=S.coup||{joined:{}};S.coup.joined[p]='wait';showDrawer();say(3,'You',`${p}, you are invited to a birthday party.`);
+ setTimeout(()=>{const f=S.favour[p];const r=Math.random();let ans;
+  if(f==='forced')ans='joins';else if(r<(f?.85:.5))ans=r<.12?'betray':'joins';else ans='no';
+  S.coup.joined[p]=ans;say(3,p,ans==='no'?'I am busy that day. Very busy.':'I will bring the cake.');
+  if($('ov-drawer').classList.contains('show')&&dTab==='coup')showDrawer();toast(ans==='no'?`${p} refused`:`${p} joins the party`)},1400)}
+function resolveCoup(){const {str,def}=coupNumbers();const mood=Math.floor(Math.random()*3);const traitor=Object.entries(S.coup.joined).find(([,v])=>v==='betray');
+ S.coup=null;if(!traitor&&str+mood>def){S.roles[leaderName()]='army';S.roles.You='leader';S.inPower=0;build();go('leader');toast(`The palace is yours. Your election result: ${S.m.propaganda.election+40}%`)}
+ else camp(traitor?`${traitor[0]} told the Leader everything.`:'The palace guard held. Your tanks went home.',8)}
+function camp(why,w){S.camp=w;S.campWhy=why;closeAll();$('camp').classList.add('on');$('campWhy').textContent=why+(S.safe?' Your money abroad is safe.':' A third of your ledger is confiscated.');if(!S.safe){const c=Math.round(S.ledger/3);money(-c);logIt('confiscated',-c)}campTick()}
+function campTick(){$('campLeft').textContent=`BACK IN ${S.camp} WEEKS`;if(S.camp<=0){$('camp').classList.remove('on');S.suspicion=30;S.traces=0;toast('You are back. Your old office is waiting. Smile.')}}
+
+/* ---------- state of the nation: every number in one place ---------- */
+function showStats(){const me=myPost(),isL=me==='leader',isPol=me==='police';const c=S.coup;const {str,def}=coupNumbers();
+ const mt=(k,v,warn,sub)=>`<div class="meter ${warn?'warn':''}"><small>${k}</small><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
+ const secret='<span style="color:#8a7d5e">classified</span>';
+ const sec=(t,h)=>`<h2 style="margin-top:1.2cqw">${t}</h2>${h}`;
+ const yrs=Math.floor(S.week/52),left=S.total-S.week;
+ let h=`<h2>STATE OF THE NATION · ${S.nation.toUpperCase()}</h2><p class="hint">${dateStr()} · week ${S.week} of ${S.total} · ${left} weeks of the glorious era left</p>`;
+ h+=sec('OFFICIAL FIGURES <small style="font-weight:400">(what everyone is told)</small>',`<div class="meters">${mt('Mood of the people',S.m.propaganda.mood+'% delighted')}${mt('Last election',S.m.propaganda.election+'%')}${mt('Harvest','record')}${mt('Today\'s headline',S.m.propaganda.headline)}</div>`);
+ h+=sec('REAL FIGURES <small style="font-weight:400">(what only some ministers know)</small>',`<table>
+  <tr><td>Real mood of the people</td><td class="r">${isPol||isL?S.m.police.realMood+'%':secret}</td><td><small>Secret Police</small></td></tr>
+  <tr><td>Tanks · divisions in the capital</td><td class="r">${me==='army'||isL?S.m.army.tanks+' · '+S.m.army.capital+' of 3':secret}</td><td><small>Army</small></td></tr>
+  <tr><td>State budget · inflation</td><td class="r">${me==='treasury'||isL?'₲ '+S.m.treasury.budget+' · '+S.m.treasury.inflation+'%':secret}</td><td><small>Treasury</small></td></tr>
+  <tr><td>Files on ministers · lines tapped</td><td class="r">${isPol?S.m.police.files+' · '+S.m.police.tapped:secret}</td><td><small>Secret Police</small></td></tr>
+  <tr><td>Leader's political capital</td><td class="r">${isL?S.cap:secret}</td><td><small>Great Leader</small></td></tr></table>`);
+ h+=sec('YOU',`<div class="meters">${mt('Your post',isL?'Great Leader':POSTS[me].name)}${mt('Secret ledger','₲ '+S.ledger.toLocaleString('en'),false,S.safe?'safe abroad':'can be confiscated')}${isL?mt('Days in power',S.inPower):mt('Traces of corruption',S.traces+' / 10',S.traces>=4,S.traces>=4?'an audit would find them':'')}${isL?mt('Capital',S.cap):mt('Leader\'s suspicion',S.suspicion+'%',S.suspicion>=60,S.suspicion>=85?'purge is near':'')}</div>`);
+ h+=sec('THE CABINET',`<table>${Object.entries(S.roles).map(([p,r])=>{const st=c?.joined?.[p];
+  return `<tr><td><b>${p}</b></td><td>${r==='leader'?'Great Leader':POSTS[r].name}</td><td>${p==='You'?'—':[S.favour[p]===true?'owes you':S.favour[p]==='forced'?'blackmailed':'',S.files[p]?'file on them':'',st==='joins'||st==='betray'?'in your coup':st==='no'?'refused your coup':''].filter(Boolean).join(' · ')||'—'}</td></tr>`}).join('')}</table>`);
+ if(!isL)h+=sec('COUP',c&&(c.weeks!=null||Object.keys(c.joined).length)?`<div class="vs">YOU ${str}<div class="bar"><i style="width:${Math.round(100*str/(str+def+2))}%"></i></div>~${def-1}–${def+2} LEADER</div><p class="hint">${c.weeks!=null?`Countdown: ${c.weeks} weeks left.`:'Not started yet.'}</p>`:'<p class="hint">No coup planned. Yet.</p>');
+ $('stats').innerHTML=h}
+
+/* ---------- leader capital ---------- */
+const ACTS=[['AUDIT A MINISTER',2,'Traces of corruption found in the Treasury.'],['RESHUFFLE',5,'The Army minister is now Minister of Weather.'],['PURGE',9,'A minister leaves for the labour camp. 2 months.'],['LOYALTY OATH',3,'Everyone swears. Nobody means it.']];
+function showCap(){$('capv').textContent=`${S.cap} AVAILABLE`;const box=$('acts');box.innerHTML='';
+ ACTS.forEach(([n,c,res])=>{const cost=c*(S.used[n]?2:1);const b=document.createElement('button');b.className='act';b.innerHTML=`${n}<span>${cost} CAPITAL</span>`;
+  b.onclick=()=>{if(S.cap<cost){toast('Not enough political capital');return}S.cap-=cost;S.used[n]=true;refresh();showCap();toast(res)};box.appendChild(b)})}
+
+/* ---------- clicks ---------- */
+const CLICK={reports:()=>{openOv('ov-report');showDoc()},phone:()=>{openOv('ov-phone');renderLines();renderMsgs()},drawer:()=>{openOv('ov-drawer');showDrawer()},
+ manage:()=>{openOv('ov-manage');showManage()},stats:()=>{openOv('ov-stats');showStats()},capital:()=>{openOv('ov-capital');showCap()},
+ portrait:()=>toast('Official mood of the people: 99.8% delighted'),poster:()=>toast('Applause is mandatory and voluntary'),
+ mirror:()=>{toast('You look magnificent. +1 capital');S.cap++;refresh()},medals:()=>toast('Medal Nº 41 is being made: for wearing 40 medals'),decree:()=>toast('Decrees: next update')};
+
+/* ---------- lobby ---------- */
+const PLAYERS=['You','Max','Anna','Lev','Ivo'];
+function renderPlayers(show){$('players').innerHTML=PLAYERS.map((p,i)=>{const r=S.roles[p];return `<div class="pl ${show&&r==='leader'?'leader':''}">${p}<span>${show?(r==='leader'?'GREAT LEADER':POSTS[r].name.toUpperCase()):'waiting…'}</span></div>`}).join('')}
+renderPlayers(false);
+$('nationIn').value=S.nation;$('nationIn').oninput=e=>{S.nation=e.target.value.trim()||'The Nation';refresh()};
+$('chips').innerHTML=NATIONS.map(n=>`<button class="chip">${n}</button>`).join('');
+$('chips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{S.nation=b.textContent;$('nationIn').value=S.nation;refresh()});
+document.querySelectorAll('#len button').forEach((b,i)=>b.onclick=()=>{document.querySelectorAll('#len button').forEach(x=>x.classList.remove('on'));b.classList.add('on');S.total=[156,312,520][i];refresh()});
+$('draw').onclick=()=>{const btn=$('draw');if(btn.dataset.done){go(btn.dataset.done);return}btn.disabled=true;let n=0;const win=Math.floor(Math.random()*5),steps=15+win;
+ const tick=()=>{renderPlayers(false);document.querySelectorAll('.pl')[n%5].classList.add('hl');
+  if(n<steps){n++;setTimeout(tick,60+n*8)}else{const posts=Object.keys(POSTS).sort(()=>Math.random()-.5);let j=0;PLAYERS.forEach((p,i)=>S.roles[p]=i===win?'leader':posts[j++]);
+   renderPlayers(true);build();btn.disabled=false;btn.textContent='ENTER YOUR OFFICE';btn.dataset.done=win===0?'leader':'minister'}};tick()};
+
+/* ---------- navigation + clock ---------- */
+function go(s){S.screen=s;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===s));
+ $('svg-minister').classList.toggle('on',s==='minister');$('svg-leader').classList.toggle('on',s==='leader');$('lobby').classList.toggle('on',s==='lobby');closeAll()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.go));
+$('postSel').onchange=e=>{const want=e.target.value;const holder=Object.keys(S.roles).find(p=>S.roles[p]===want);if(holder){S.roles[holder]=S.roles.You==='leader'?'army':S.roles.You}S.roles.You=want;
+ if(Object.values(S.roles).indexOf('leader')<0)S.roles.Ivo='leader';build();go('minister')};
+setInterval(()=>{if(S.screen==='lobby')return;S.week++;S.inPower+=7;
+ if(S.camp>0){S.camp--;campTick();refresh();return}
+ docs.forEach(d=>d.due--);const late=docs.filter(d=>d.due<=0);if(late.length){docs=docs.filter(d=>d.due>0);toast(`${late[0].t} expired · the default happened`)}
+ if(S.week%4===0){S.cap++;if(docs.length<9){const src=DOCS[Math.floor(Math.random()*DOCS.length)];docs.push({...src,t:'REPORT Nº '+(4470+S.week),due:src.due+2})}}
+ if(S.coup&&S.coup.weeks!=null){S.coup.weeks--;if(S.coup.weeks<=0){resolveCoup();refresh();return}}
+ if(myPost()!=='leader'){if(S.week%10===0&&S.traces>=4&&Math.random()<.5)camp(`The Leader's audit found ${S.traces} traces of corruption.`,6);
+  else if(S.suspicion>=85)camp('The Leader no longer trusts you. Purged.',8)}
+ refresh()},5000);
+build();
+</script>
+</body>
+</html>
