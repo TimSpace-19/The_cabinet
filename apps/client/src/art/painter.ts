@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { PALETTE, type Colour } from './palette';
+import { PALETTE, RAMP, type Colour } from './palette';
 
 /**
  * Draws pixel art into a canvas texture with whole-pixel coordinates only.
@@ -19,6 +19,44 @@ export class Painter {
 
   px(x: number, y: number, c: Colour): this {
     return this.rect(x, y, 1, 1, c);
+  }
+
+  /** Makes pixels transparent again (e.g. to round off corners). */
+  clear(x: number, y: number, w: number, h: number): this {
+    this.ctx.clearRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    return this;
+  }
+
+  /**
+   * The basic building block of every object: a filled box with a 1-pixel ink outline and
+   * bevelled inner edges, light on the top and left (facing the lamp), dark on the bottom
+   * and right. `round` cuts the four outer corner pixels.
+   */
+  panel(x: number, y: number, w: number, h: number, fill: Colour, o: { outline?: Colour | null; bevel?: boolean; round?: boolean } = {}): this {
+    const { light, dark } = RAMP[fill];
+    this.rect(x, y, w, h, fill);
+    if (o.bevel !== false && w > 3 && h > 3) {
+      this.rect(x + 1, y + h - 2, w - 2, 1, dark).rect(x + w - 2, y + 1, 1, h - 2, dark);
+      this.rect(x + 1, y + 1, w - 2, 1, light).rect(x + 1, y + 1, 1, h - 3, light);
+    }
+    if (o.outline !== null) this.frame(x, y, w, h, o.outline ?? 'ink');
+    if (o.round) this.clear(x, y, 1, 1).clear(x + w - 1, y, 1, 1).clear(x, y + h - 1, 1, 1).clear(x + w - 1, y + h - 1, 1, 1);
+    return this;
+  }
+
+  /** Sparse specks (paper fibres, dust, wood pores) from a fixed seed, so they never flicker. */
+  grain(x: number, y: number, w: number, h: number, c: Colour, density = 0.04, seed = 7): this {
+    let s = seed;
+    const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const n = Math.round(w * h * density);
+    for (let i = 0; i < n; i++) this.px(x + Math.floor(rnd() * w), y + Math.floor(rnd() * h), c);
+    return this;
+  }
+
+  /** Diagonal hatching every `step` pixels, like the security pattern on official forms. */
+  hatch(x: number, y: number, w: number, h: number, c: Colour, step = 4): this {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if ((i + j) % step === 0) this.px(x + i, y + j, c);
+    return this;
   }
 
   /** Rectangle outline, 1 pixel thick. */

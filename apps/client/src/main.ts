@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from './config';
 import { DeskScene } from './scenes/DeskScene';
+import { FontTestScene } from './scenes/FontTestScene';
 import { loadFonts } from './ui/fonts';
 
 /**
@@ -23,7 +24,8 @@ async function start(): Promise<void> {
     pixelArt: true,
     roundPixels: true,
     scale: { mode: Phaser.Scale.NONE, zoom: fitZoom() },
-    scene: [DeskScene],
+    // ?fonts opens the font test screen instead of the desk.
+    scene: new URLSearchParams(location.search).has('fonts') ? [FontTestScene] : [DeskScene],
   });
   window.addEventListener('resize', () => game.scale.setZoom(fitZoom()));
   // Development only: lets the browser console inspect the running game.

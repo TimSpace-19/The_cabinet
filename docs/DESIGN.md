@@ -115,7 +115,11 @@ the golden decree book, a golden phone and the **political capital** seal.
 
 ## Visual style
 
-- **Pixel art at 640×360**, scaled up with sharp pixels. One fixed palette of about 16 colours.
+- **Pixel art at 640×360**, scaled up with sharp pixels. One fixed, muted palette of 18 colours
+  (greys, dusty wood and paper, faded rose, plum, steel and olive for documents; red, velvet
+  and gold kept strong for the regime).
+- **One pixel font, Jersey 10 at 20 px, always sharp** (no smoothing): body text and labels with
+  +1 pixel between letters, headings and stamp marks with +3.
 - **Cold War noir** offices for ministers (grey-green walls, brown desks, lamp light,
   vignette) vs **dictator kitsch** for the Leader (velvet red and gold).
 - Characters are silhouettes: faces dark, only caps, moustaches and medals visible.

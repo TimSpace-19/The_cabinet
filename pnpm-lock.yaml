@@ -171,7 +171,19 @@ importers:
       '@fontsource/courier-prime':
         specifier: ^5.3.0
         version: 5.3.0
+      '@fontsource/jersey-10':
+        specifier: ^5.3.0
+        version: 5.3.0
+      '@fontsource/micro-5':
+        specifier: ^5.3.0
+        version: 5.3.0
       '@fontsource/pixelify-sans':
+        specifier: ^5.3.0
+        version: 5.3.0
+      '@fontsource/silkscreen':
+        specifier: ^5.3.0
+        version: 5.3.0
+      '@fontsource/tiny5':
         specifier: ^5.3.0
         version: 5.3.0
       '@fontsource/vt323':
@@ -193,8 +205,20 @@ packages:
   '@fontsource/courier-prime@5.3.0':
     resolution: {integrity: sha512-KIi1k4VG1Wv+/CGpb1AUpLkUuOAQA6zmvthqxOZGN0AV8BEgQgbK7qAtquv14zsBJAY1bb5BHIEbWVFLgENh0w==}
 
+  '@fontsource/jersey-10@5.3.0':
+    resolution: {integrity: sha512-1dOTUg3JXm/Ls6j4BEPLRF5DHGadCGQy/sIHS7L0SWauB2rEd2W6614Xufxoc+TVXtrt8kVR6IWh3RFkXmy/Cw==}
+
+  '@fontsource/micro-5@5.3.0':
+    resolution: {integrity: sha512-8uMD/HJIsRXhCOdLo4swcXVLSMn8rUZhnJmausW6Lk8AO2vEdlFkB/dmkSSNkQQ82akzxeCMBhcino7WFtb+jQ==}
+
   '@fontsource/pixelify-sans@5.3.0':
     resolution: {integrity: sha512-4RCe9nXbi7wUu5+H0FNX1sgPZ2kJ1MmY1uTkEfvQIzzqhoS8zGKJaJfdK8oreE0OU+5gM+NdurFi3H3FJRBvyw==}
+
+  '@fontsource/silkscreen@5.3.0':
+    resolution: {integrity: sha512-M1NQ3LQH0LFNvyFPd/piHEGMImPPtpLglNnLC6Vdcq9kL0jNIOtTQmksAWCc4enbDnw1OnIpZtjNEfRqYm/QmA==}
+
+  '@fontsource/tiny5@5.3.0':
+    resolution: {integrity: sha512-29H01ByMRs6uiLeOoBnZLedf0dR3pF5A53cIBzhp1/Y6Bu5D0t5selTb4TWs3ENoc/OK71rOed5xAdvBywe4aQ==}
 
   '@fontsource/vt323@5.3.0':
     resolution: {integrity: sha512-3w33Rg/0+R1587HQfz4t7Q7e0GGeCqr3wmzIwqdGInUnrGEwMA5eX39GP4Z9wpTQnwfhVOhYuxuRwRUeIcicbw==}
@@ -611,7 +635,15 @@ snapshots:
 
   '@fontsource/courier-prime@5.3.0': {}
 
+  '@fontsource/jersey-10@5.3.0': {}
+
+  '@fontsource/micro-5@5.3.0': {}
+
   '@fontsource/pixelify-sans@5.3.0': {}
+
+  '@fontsource/silkscreen@5.3.0': {}
+
+  '@fontsource/tiny5@5.3.0': {}
 
   '@fontsource/vt323@5.3.0': {}
 

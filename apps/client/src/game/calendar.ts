@@ -18,6 +18,11 @@ export function dateLabel(week: number): string {
   return `${dayOfMonth} ${MONTHS[month]} · YEAR ${year} OF THE GLORIOUS ERA`;
 }
 
+/** "24 APRIL · YEAR 4": the date without the era, for the narrow top bar. */
+export function shortDateLabel(week: number): string {
+  return dateLabel(week).replace(' OF THE GLORIOUS ERA', '');
+}
+
 /** Weeks in a game of the given length. */
 export function weeksInEra(years: number): number {
   return years * 52;
