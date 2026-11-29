@@ -23,6 +23,25 @@ link. On Windows PowerShell type `pnpm.cmd` instead of `pnpm` (the script versio
 Test pages: `?desk` (single-player desk without a server), `?portraits` (Leader faces),
 `?fonts` (font choices).
 
+## Put it online (Render)
+
+One Node server runs the rooms and also sends out the built page, so the whole game lives
+at one address. `render.yaml` describes it for [Render](https://render.com):
+
+1. Push the repository to GitHub.
+2. On render.com, sign up (with GitHub is easiest), then **New > Blueprint**, pick this
+   repository and confirm. Render builds it (`pnpm install`, `pnpm build`) and starts it
+   (`npm start`). The first build takes a few minutes.
+3. The game is at the address Render shows, e.g. `https://cabinet-xyz.onrender.com`.
+   Every push to `main` deploys again by itself.
+
+On the free plan the server sleeps after about 15 minutes without players; the next visitor
+waits about a minute while it wakes. Rooms live in memory, so a deploy or a restart ends
+every running game.
+
+To try the online version on your own computer: `pnpm build`, then `PORT=3000 npm start`
+and open http://localhost:3000.
+
 ## Layout
 
 - `apps/client`: the game in the browser (Phaser 4, TypeScript, Vite)

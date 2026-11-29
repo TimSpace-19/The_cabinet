@@ -13,7 +13,11 @@ const TOKEN_KEY = 'cabinet-seat';
 function serverUrl(): string {
   const env = import.meta.env.VITE_SERVER_URL as string | undefined;
   if (env) return env;
-  return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname}:${SERVER_PORT}`;
+  const ws = location.protocol === 'https:' ? 'wss' : 'ws';
+  // In development Vite serves the page and the server has its own port; online the server
+  // sends out the page itself, so it is at the page's own address.
+  if (import.meta.env.DEV) return `${ws}://${location.hostname}:${SERVER_PORT}`;
+  return `${ws}://${location.host}`;
 }
 
 class Connection {

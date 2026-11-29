@@ -301,6 +301,19 @@ Agreed with the user (29 Nov):
   a coup sting), no background loop.
 - Visuals get a test screen with controls before they are final.
 
+## Online with Render (29 Nov; not committed yet)
+
+- The server also sends out the built page (`apps/server/src/servePage.ts`, from
+  `apps/client/dist`), so the game runs at one address. Port: `CABINET_PORT`, else `PORT`
+  (Render sets it), else 2567.
+- `net.ts`: in development the client connects to `hostname:2567`; in a built page to its own
+  address (`VITE_SERVER_URL` still overrides both).
+- Root `npm start` runs the server with `NODE_ENV=production` (no test players).
+  `render.yaml` is the Render blueprint (free plan, Node 24, pnpm 12.8.1 via npx).
+  `.claude/launch.json` has an "online" entry (port 3000) to test the built version.
+- Tested locally: built page served on port 3000, a cabinet created through the lobby.
+  Not yet tried on Render itself; deploy steps are in README.md.
+
 ## Setup on the Windows PC (28 Nov 2026)
 
 - Node 26 LTS (winget) and pnpm 12.8.1 (`npm i -g`). Windows PowerShell blocks `pnpm.ps1`

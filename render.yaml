@@ -1,0 +1,14 @@
+# Render blueprint: one web service runs the game server and sends out the built page.
+# Render reads this file when you choose New > Blueprint and pick this repository.
+services:
+  - type: web
+    name: cabinet
+    runtime: node
+    plan: free
+    buildCommand: npx --yes pnpm@12.8.1 install --frozen-lockfile && npx --yes pnpm@12.8.1 build
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "24"

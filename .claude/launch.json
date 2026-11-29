@@ -35,6 +35,15 @@
         "--bypass-lock"
       ],
       "port": 5174
+    },
+    {
+      "name": "online",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "PORT=3000 npm start"
+      ],
+      "port": 3000
     }
   ]
 }
