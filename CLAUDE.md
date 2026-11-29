@@ -21,7 +21,8 @@ docs/DESIGN.md: the rules. docs/PLAN-V1.md: milestones for version 1.
 
 ## Art rules
 
-- Everything is drawn at 640×360 and scaled up by whole numbers (`src/main.ts`).
+- Everything is drawn at 640×360 and scaled to fill the window (`src/main.ts`; the user chose
+  fill over whole-number steps on 29 Nov, to lose the black border).
 - Only colours from `src/art/palette.ts`. All sprites go through `src/art/painter.ts`,
   so any texture key can later be replaced by a hand-drawn PNG.
 - No real people, brands or countries in content; the nation's name is chosen in the lobby.

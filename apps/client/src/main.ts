@@ -11,12 +11,12 @@ import { loadFonts } from './ui/fonts';
 import { game as cabinet } from './game/game';
 
 /**
- * Largest whole-number zoom that fits the window, so every game pixel becomes an equal
- * square of screen pixels. Below 1× (tiny windows) it shrinks smoothly instead.
+ * The zoom that fills the window (keeping the 16:9 shape), so there is no black border.
+ * It is not a whole number, so some game pixels are one screen pixel wider than others;
+ * on high-resolution screens that can't be seen. Chosen by the user on 29 Nov.
  */
 function fitZoom(): number {
-  const z = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
-  return z >= 1 ? Math.floor(z) : z;
+  return Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
 }
 
 async function start(): Promise<void> {

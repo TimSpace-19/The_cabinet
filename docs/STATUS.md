@@ -314,6 +314,19 @@ Agreed with the user (29 Nov):
 - Tested locally: built page served on port 3000, a cabinet created through the lobby.
   Not yet tried on Render itself; deploy steps are in README.md.
 
+## Fill the window, icon, search engines (29 Nov; not committed yet)
+
+- Live at https://cabinet-bvix.onrender.com (Render, free plan).
+- The game now **fills the window** (non-whole zoom in `src/main.ts`), chosen by the user
+  over whole-number steps, to lose the black border.
+- **Icon: the red rubber stamp** (picked from four on a test screen: stamp, seal, Leader,
+  dossier). Drawn in `src/art/icon.ts` (32×32); `pnpm icons` writes favicon.ico, PNGs and
+  home-screen icons into `apps/client/public` (`scripts/icons.ts`, run with the server's tsx).
+- Search engines: title, description, canonical address, link previews (Open Graph), game
+  details (schema.org), a hidden text about the game for crawlers, `manifest.webmanifest`,
+  `robots.txt`, `sitemap.xml`. All carry the Render address; change them if it moves.
+- Still to do by the user: Google Search Console (add the address, verify, send the sitemap).
+
 ## Setup on the Windows PC (28 Nov 2026)
 
 - Node 26 LTS (winget) and pnpm 12.8.1 (`npm i -g`). Windows PowerShell blocks `pnpm.ps1`

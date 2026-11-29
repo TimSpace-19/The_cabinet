@@ -3,14 +3,58 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Cabinet</title>
+    <!-- The game's name is a working title: change it here, in public/manifest.webmanifest
+         and in README.md. The address is the Render one; change it (also in public/robots.txt
+         and public/sitemap.xml) if the game moves. -->
+    <title>Cabinet: a political satire party game for 3–10 friends</title>
+    <meta name="description" content="Free online party game for 3–10 friends in the browser. One of you is the Great Leader, the others are ministers stamping reports, making dirty deals and plotting a coup. Pixel art, paperwork, paranoia." />
+    <link rel="canonical" href="https://cabinet-bvix.onrender.com/" />
+    <meta name="theme-color" content="#121110" />
+
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/png" href="/favicon-96.png" sizes="96x96" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- How the link looks when shared (Discord, WhatsApp, social media). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Cabinet" />
+    <meta property="og:title" content="Cabinet: a political satire party game" />
+    <meta property="og:description" content="One of you is the Great Leader. Everyone else is a minister plotting to overthrow them. A free browser game for 3–10 friends." />
+    <meta property="og:url" content="https://cabinet-bvix.onrender.com/" />
+    <meta property="og:image" content="https://cabinet-bvix.onrender.com/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "Cabinet",
+        "url": "https://cabinet-bvix.onrender.com/",
+        "description": "Free online political satire party game for 3–10 friends: one Great Leader, ministers plotting a coup.",
+        "genre": ["Party game", "Social deduction", "Satire"],
+        "gamePlatform": "Web browser",
+        "playMode": "MultiPlayer",
+        "numberOfPlayers": { "@type": "QuantitativeValue", "minValue": 3, "maxValue": 10 },
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+      }
+    </script>
     <style>
       html, body { margin: 0; height: 100%; background: #121110; overflow: hidden; }
       #game { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
       canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+      /* Read by search engines and screen readers; the game itself is drawn on the canvas. */
+      .about { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     </style>
   </head>
   <body>
+    <div class="about">
+      <h1>Cabinet: a political satire party game</h1>
+      <p>A free online party game for 3 to 10 friends, played in the browser. One player is the
+        Great Leader; everyone else is a minister running a ministry, stamping reports, making
+        dirty deals and plotting a coup. Found a cabinet, send the invite link to your friends
+        and talk over voice chat.</p>
+    </div>
     <div id="game"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

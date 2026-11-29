@@ -39,6 +39,11 @@ On the free plan the server sleeps after about 15 minutes without players; the n
 waits about a minute while it wakes. Rooms live in memory, so a deploy or a restart ends
 every running game.
 
+To be found on Google: in Google Search Console add the address, verify it (the HTML-tag
+method: put the tag Google gives you in `apps/client/index.html`), then send
+`sitemap.xml`. The icon is drawn in `apps/client/src/art/icon.ts`; `pnpm icons` writes
+the icon files again after a change.
+
 To try the online version on your own computer: `pnpm build`, then `PORT=3000 npm start`
 and open http://localhost:3000.
 
