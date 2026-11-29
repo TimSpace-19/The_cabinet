@@ -1,15 +1,22 @@
 import type { LeaderLook } from '../look';
 import type { Post, Role } from '../posts';
-import type { ReportCard } from './content';
 
 /**
  * What one player is allowed to see of the game. The server sends each player their own
  * view after every change; nothing secret about anyone else is ever in it.
  */
 
-export interface Report extends ReportCard {
+/** A report as one player sees it: placeholders filled, effects already put into words. */
+export interface Report {
   id: number;
   number: number;
+  from: string;
+  due: number;
+  body: string;
+  note?: string;
+  choices: { label: string; effect: string; shady: boolean }[];
+  /** The player who sent it from another desk. */
+  sender?: string;
 }
 
 export interface LedgerEntry {
@@ -128,8 +135,13 @@ export interface PlayerView {
   /** Posts whose classified numbers you may see. */
   sees: Post[];
 
+  /** Coup strength your stamps have won you (-2..+2). */
+  backing: number;
+
   /** Great Leader only. */
   capital?: number;
+  /** Extra coup defence the Leader's stamps have won (0..2). */
+  guard?: number;
   orderCosts?: Record<string, number>;
   oathWeeks?: number;
 

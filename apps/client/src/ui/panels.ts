@@ -13,6 +13,7 @@ import { Sheet, textWidth, wrap } from './sheet';
 
 type Close = () => void;
 const n = (v: number) => v.toLocaleString('en');
+const signed = (v: number) => (v > 0 ? `+${v}` : String(v));
 
 /** A row of small buttons, one per minister, right-aligned at `right`; returns their left edge. */
 function targetButtons(s: Sheet, right: number, y: number, people: OtherPlayer[], onPick: (p: OtherPlayer) => void, o: { shady?: boolean; selected?: string } = {}): number {
@@ -220,6 +221,7 @@ function coupPage(s: Sheet, g: Game, y: number): void {
   } else {
     s.text(12, y + 5, 'Invite someone to start a plan.', { c: 'stone' });
   }
+  if (v.backing) s.text(12, y + 24, `YOUR STAMPS HAVE WON YOU SUPPORT FOR A COUP: ${signed(v.backing)}`, { c: v.backing > 0 ? 'plum' : 'red' });
   const by = s.h - 34;
   if (!coup) return;
   if (coup.weeks != null) {
@@ -309,9 +311,11 @@ export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
     if (leader) {
       right.row('Days in power', String(v.weeksAsLeader * 7));
       right.row('Political capital', String(v.capital ?? 0));
+      right.row('Palace guard (stamps)', `+${v.guard ?? 0}`);
     } else {
       right.row('Traces of corruption', `${v.traces} / 10${v.traces >= 4 ? ' · audit risk' : ''}`, v.traces >= 4);
       right.row("Leader's suspicion", `${v.suspicion}%${v.suspicion >= 85 ? ' · purge near' : ''}`, v.suspicion >= 60);
+      right.row('Support for your coup', signed(v.backing), v.backing < 0);
     }
     right.head('THE CABINET');
     for (const p of v.players) {
@@ -340,6 +344,7 @@ export function capitalPanel(scene: Phaser.Scene, g: Game, onClose: Close): Shee
     const capital = v.capital ?? 0;
     s.text(12, 9, 'POLITICAL CAPITAL', { role: 'heading' });
     s.text(s.w - 34, 9, `${capital} AVAILABLE`, { c: 'red', align: 'right' });
+    if (v.guard) s.text(s.w / 2, 9, `PALACE GUARD +${v.guard}`, { c: 'plum', align: 'center' });
     s.rule(26);
     const hint = s.text(12, 34, 'Capital grows by 1 every 4 weeks. An order repeated within 12 weeks costs double: the paranoia tax.', { c: 'iron', wrap: s.w - 24 });
     let y = Math.round(34 + hint.height + 4);

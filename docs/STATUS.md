@@ -1,6 +1,6 @@
 # Status — where we are
 
-_Last updated: 28 November 2026_
+_Last updated: 29 November 2026_
 
 Read this first in a new session, then docs/DESIGN.md (rules) and docs/PLAN-V1.md (milestones).
 **New account or fresh session after the first one: read docs/HANDOFF.md in full** — it has
@@ -154,10 +154,42 @@ D radio news ticker, E working decrees, F camp petitions, G endgame warnings) th
 - In the last year the clock in the top bar turns red and counts the weeks left.
 - "Score so far" (ledger + 50 per week ruled) on the wall chart and, for anyone who has
   ruled, in the ledger. Only your own score: ranks would give away others' secret ledgers.
-- Still open from the review: C new reports, D radio news ticker, E decrees, F camp petitions.
+- Still open from the review: D radio news ticker, E decrees, F camp petitions.
 
-Next: milestone 7, playtest with friends (hosting for online play is decided there). Ask
-before starting.
+## New reports (C, 29 Nov, done; branch `reports-v2`, not committed yet)
+
+Design: `docs/superpowers/specs/2026-11-29-reports-design.md`; plan:
+`docs/superpowers/plans/2026-11-29-reports.md`. The user wanted reports that never feel like
+click-click-click, are funny (satire per desk), sometimes really matter (a little), tell
+small stories (follow-ups) and connect players (cards sent between desks).
+- **Cards are data** in `packages/shared/src/rules/reports/`: one file per desk, `shared.ts`,
+  and `extra.ts` (follow-ups and sent cards). 242 drawable cards (about 41 per desk, 34
+  shared) plus 45 extra. The user read and approved every batch (lists in `docs/reports/`,
+  made by `pnpm --filter @cabinet/shared exec tsx scripts/listCards.ts <desk>`).
+- **Effects** (small, checked by `checkCards`): money (in leaves a trace), suspicion,
+  traces, nation numbers (tanks, army loyalty, parade, inflation, budget, real mood),
+  `backing` (your coup strength, -2..+2), `guard` (Leader's defence, 0..2), `on` (another
+  post's holder: suspicion, file, owes), `followup`, `send` (to another desk at once) and
+  `share` (money for the sender). Backing and guard reset after any coup and in the camp.
+- **Decks**: each player draws from a personal shuffled deck (their desk + shared, about 75
+  cards); a card returns only after all others. A shared card about your own post never
+  reaches you. No card more than twice even in a 10-year era (tested).
+- **Expiry** applies the card's "do nothing" stamp and says what happened.
+- **Text**: placeholders `{leader}` `{army}`... become names, or "you" for their holder;
+  the effect line under each stamp is written from the data and hides numbers your post
+  cannot see. Stamp tags split labels evenly; the checker refuses lines too wide.
+- **Test screen** `?reports`: click the stack; N/B page, D changes deck.
+- **Tests**: `pnpm --filter @cabinet/shared test` (node:test via tsx): card checks, text,
+  world rules, follow-ups and sends, 10-year bot simulations. Also checked through the real
+  server: a Leader's order reached the Treasury player at once and the shared deal paid both.
+
+Decisions (29 Nov): desks of 40+ cards, at most 2 repeats per era; follow-ups **and**
+cards between players (no waiting for the sender); effects small; Leader and shared cards
+never use suspicion or coup support (they do nothing for the Leader); Police cards never
+name the Army and Propaganda cards never name the Treasury (merged desks with 3-4 players).
+
+Next: E, working decrees (the user wants it after C). Then milestone 7, playtest with
+friends. Ask before starting.
 
 Agreed with the user (29 Nov):
 - Window: dawn, day, dusk and night, **one full day per game month** (about 22 s); seasons
@@ -191,5 +223,7 @@ Agreed with the user (29 Nov):
 - Leader orders (audit, purge...) only show a message; they hit real players in milestone 5.
 - Typed chat only takes characters the font has (Latin); other keyboards fall back to a
   system font for now.
+- Reports: the old ReportCard/REPORTS in `content.ts` are gone; cards live in
+  `rules/reports/`. The `?reports` screen addresses every card to the Army minister.
 - `src/scenes/FontTestScene.ts` (`?fonts`, `?fonts=doc`) is a tool for choosing fonts; it can
   be deleted once nobody needs it.

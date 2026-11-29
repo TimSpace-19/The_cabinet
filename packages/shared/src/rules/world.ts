@@ -1,7 +1,8 @@
 import type { LeaderLook } from '../look';
 import { MINISTRY_POSTS, type EraYears, type Ministry, type Post, type Role } from '../posts';
 import { DIRTY_DEALS, MANAGEMENT, ORDERS, type Order } from './actions';
-import { REPORTS, ministryInfo } from './content';
+import { ministryInfo } from './content';
+import { cardById, deskCards, effectLine, fillText, type Desk, type Effect, type ReportCard, type StampChoice, type TextContext } from './reports';
 import type {
   Answer, ChatMessage, CoupView, GameAction, LedgerEntry, LineView, MinistryStats, News, PlayerView, Report, SeenAnswer,
 } from './view';
@@ -43,11 +44,29 @@ export interface PlayerState extends Seat {
   campReason: string;
   weeksAsLeader: number;
   log: LedgerEntry[];
-  reports: Report[];
+  reports: HeldReport[];
+  /** Shuffled card ids still to draw, per set of desks ('army+shared'). */
+  decks: Record<string, string[]>;
+  /** How often each card has been drawn this era. */
+  seen: Record<string, number>;
+  /** Strength added to this player's own coup by stamps (-2..+2). */
+  backing: number;
+  /** Follow-ups and sent cards waiting to land (when their week comes or the stack has room). */
+  pending: { card: string; week: number; sender?: string }[];
   favours: Record<string, 'owes' | 'forced'>;
   files: Set<string>;
   /** The player this one (as Secret Police) listens to. */
   tapping: string | null;
+}
+
+/** A report on a player's stack: the card and how long it has left. */
+export interface HeldReport {
+  id: number;
+  number: number;
+  card: string;
+  due: number;
+  /** Player id of whoever sent it from another desk. */
+  sender?: string;
 }
 
 interface Line {
@@ -69,6 +88,12 @@ interface Coup {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** The posts a card is about (its placeholders and who its stamps aim at). */
+const aboutPosts = (c: ReportCard): (Post | 'leader')[] => [
+  ...[...`${c.body} ${c.note ?? ''}`.matchAll(/\{(army|police|treasury|propaganda)\}/g)].map((m) => m[1] as Post),
+  ...c.choices.flatMap((ch) => (ch.effects.on ? [ch.effects.on.post] : [])),
+];
+
 export class World {
   nation: string;
   week = 0;
@@ -84,6 +109,8 @@ export class World {
   };
   capital = 5;
   oathWeeks = 0;
+  /** The Leader's extra coup defence from stamps (0..2). */
+  guard = 0;
   /** Week of the last successful coup (tanks stay on the square for a while). */
   lastCoupWeek = -1;
   news: News | null = null;
@@ -129,9 +156,9 @@ export class World {
     this.totalWeeks = setup.eraYears * WEEKS_PER_YEAR;
     this.players = setup.players.map((s) => ({
       ...s, connected: true, ledger: 0, moneyAbroad: false, traces: 0, suspicion: 20, campWeeks: 0, campReason: '',
-      weeksAsLeader: 0, log: [], reports: [], favours: {}, files: new Set(), tapping: null,
+      weeksAsLeader: 0, log: [], reports: [], decks: {}, seen: {}, backing: 0, pending: [], favours: {}, files: new Set(), tapping: null,
     }));
-    for (const p of this.players) for (let i = 0; i < 3; i++) this.addReport(p, REPORTS[i], 4);
+    for (const p of this.players) for (let i = 0; i < 3; i++) this.addReport(p, this.draw(p), 4);
     this.lines.push({ id: 'cabinet', kind: 'cabinet', members: [], name: 'CABINET LINE', messages: [{ from: 'sys', text: `The cabinet of ${this.nation} is in session.` }] });
     for (let i = 0; i < this.players.length; i++) {
       for (let j = i + 1; j < this.players.length; j++) {
@@ -199,10 +226,146 @@ export class World {
     return this.players.some((p) => p.tapping && line.members.includes(p.tapping) && !line.members.includes(p.id));
   }
 
-  private addReport(p: PlayerState, card = REPORTS[Math.floor(this.rnd() * REPORTS.length)], extraWeeks = 2): void {
-    if (p.reports.length >= MAX_REPORTS) return;
+  // ------------------------------------------------------------ reports
+
+  /** The decks a player draws from: their posts (or the Leader's desk) and the shared one. */
+  desksOf(p: PlayerState): Desk[] {
+    return [...(p.role === 'leader' ? ['leader' as const] : this.postsOf(p)), 'shared'];
+  }
+
+  /**
+   * The next card for a player. Each set of desks has its own shuffled deck; a new deck puts
+   * the cards seen least often first, so no card comes back before the others have.
+   */
+  draw(p: PlayerState): string {
+    const desks = this.desksOf(p);
+    const key = desks.join('+');
+    let deck = p.decks[key];
+    if (!deck?.length) {
+      const own: (Post | 'leader')[] = this.postsOf(p);
+      const pool = desks.flatMap((d) => deskCards(d)).filter((c) => c.desk !== 'shared' || !aboutPosts(c).some((x) => own.includes(x)));
+      const order = new Map(pool.map((c) => [c.id, (p.seen[c.id] ?? 0) + this.rnd()]));
+      deck = p.decks[key] = pool.map((c) => c.id).sort((a, b) => order.get(b)! - order.get(a)!);
+    }
+    const id = deck.pop()!;
+    p.seen[id] = (p.seen[id] ?? 0) + 1;
+    return id;
+  }
+
+  /** Puts a card on a player's stack; false when the stack is full. */
+  private addReport(p: PlayerState, card: string, extraWeeks = 2, sender?: string): boolean {
+    if (p.reports.length >= MAX_REPORTS) return false;
     const id = this.nextReportId++;
-    p.reports.push({ ...card, due: card.due + extraWeeks, id, number: 4400 + id });
+    p.reports.push({ id, number: 4400 + id, card, due: cardById(card).due + extraWeeks, ...(sender ? { sender } : {}) });
+    return true;
+  }
+
+  /** Test screens only: puts a given card on top of a player's stack. */
+  devPutReport(playerId: string, card: string, sender?: string): void {
+    const p = this.player(playerId);
+    if (!p) return;
+    this.addReport(p, card, 0, sender);
+    p.reports.unshift(p.reports.pop()!);
+  }
+
+  /** Whether a card sent to that desk would arrive: someone else, not in the camp, holds it. */
+  sendable(me: PlayerState, to: Post | 'leader'): boolean {
+    const holder = to === 'leader' ? this.leader : this.holderOf(to);
+    return !!holder && holder !== me && holder.campWeeks === 0;
+  }
+
+  private textFor(me: PlayerState, held: HeldReport): TextContext {
+    const holders: TextContext['holders'] = {};
+    for (const post of ['army', 'police', 'treasury', 'propaganda'] as const) {
+      const h = this.holderOf(post);
+      if (h) holders[post] = { id: h.id, name: h.name };
+    }
+    const leader = this.leader;
+    return {
+      nation: this.nation,
+      reader: me.id,
+      leader: leader && { id: leader.id, name: leader.name },
+      holders,
+      sender: this.player(held.sender)?.name,
+      sees: this.seesOf(me),
+      sendable: (to) => this.sendable(me, to),
+    };
+  }
+
+  private seesOf(me: PlayerState): Post[] {
+    return me.role === 'leader' ? ['army', 'treasury', 'police'] : this.postsOf(me);
+  }
+
+  private reportView(me: PlayerState, held: HeldReport): Report {
+    const card = cardById(held.card);
+    const ctx = this.textFor(me, held);
+    return {
+      id: held.id,
+      number: held.number,
+      from: fillText(card.from, ctx),
+      due: held.due,
+      body: fillText(card.body, ctx),
+      ...(card.note ? { note: fillText(card.note, ctx) } : {}),
+      choices: card.choices.map((c) => ({ label: c.label, effect: effectLine(c, ctx), shady: (c.effects.money ?? 0) > 0 })),
+      ...(ctx.sender ? { sender: ctx.sender } : {}),
+    };
+  }
+
+  /** Lands the follow-ups and sent cards whose week has come, while the stack has room. */
+  private deliver(p: PlayerState): void {
+    for (const item of p.pending.filter((x) => x.week <= this.week)) {
+      if (!this.addReport(p, item.card, 2, item.sender)) break;
+      p.pending.splice(p.pending.indexOf(item), 1);
+      const from = this.player(item.sender);
+      if (from) this.notice(p, `A request from ${from.name} is on your desk.`);
+    }
+  }
+
+  /** Does what a stamp says; returns its effect line (said before anything changes). */
+  private applyChoice(me: PlayerState, held: HeldReport, choice: StampChoice): string {
+    const said = effectLine(choice, this.textFor(me, held));
+    this.applyEffect(me, held, choice.effects, choice.label.toLowerCase());
+    return said;
+  }
+
+  private applyEffect(me: PlayerState, held: HeldReport, e: Effect, what: string): void {
+    if (e.money) {
+      this.money(me, e.money, what);
+      if (e.money > 0) this.trace(me, 1);
+    }
+    if (e.suspicion) this.suspect(me, e.suspicion);
+    if (e.traces) this.trace(me, e.traces);
+    if (e.backing) me.backing = clamp(me.backing + e.backing, -2, 2);
+    if (e.guard && me.role === 'leader') this.guard = clamp(this.guard + e.guard, 0, 2);
+    const m = this.ministries;
+    for (const [key, n] of Object.entries(e.nation ?? {})) {
+      if (key === 'tanks') m.army.tanks = Math.max(0, m.army.tanks + n!);
+      if (key === 'loyalty') m.army.loyalty = clamp(m.army.loyalty + n!, 0, 100);
+      if (key === 'parade') m.army.parade = clamp(m.army.parade + n!, 0, 100);
+      if (key === 'inflation') m.treasury.inflation = Math.max(0, m.treasury.inflation + n!);
+      if (key === 'budget') m.treasury.budget = Math.max(0, m.treasury.budget + n!);
+      if (key === 'realMood') m.police.realMood = clamp(m.police.realMood + n!, 0, 100);
+    }
+    if (e.on) {
+      const target = e.on.post === 'leader' ? this.leader : this.holderOf(e.on.post);
+      if (target && target !== me) {
+        if (e.on.suspicion) this.suspect(target, e.on.suspicion);
+        if (e.on.file) me.files.add(target.id);
+        if (e.on.owes) me.favours[target.id] = 'owes';
+      }
+    }
+    if (e.followup) me.pending.push({ card: e.followup.card, week: this.week + e.followup.weeks });
+    if (e.send && this.sendable(me, e.send.to)) {
+      const to = (e.send.to === 'leader' ? this.leader : this.holderOf(e.send.to))!;
+      to.pending.push({ card: e.send.card, week: this.week, sender: me.id });
+      this.deliver(to);
+    }
+    const sender = this.player(held.sender);
+    if (e.share && sender && sender !== me) {
+      this.money(sender, e.share, `share from ${me.name}`);
+      this.trace(sender, 1);
+      this.notice(sender, `${me.name} did as you asked. +${e.share}`);
+    }
   }
 
   // ------------------------------------------------------------ the clock
@@ -231,11 +394,14 @@ export class World {
       }
       for (const r of p.reports) r.due--;
       const late = p.reports.filter((r) => r.due <= 0);
-      if (late.length) {
-        p.reports = p.reports.filter((r) => r.due > 0);
-        this.notice(p, `Report ${late[0].number} expired · the default happened`);
+      p.reports = p.reports.filter((r) => r.due > 0);
+      for (const r of late) {
+        const card = cardById(r.card);
+        const said = this.applyChoice(p, r, card.choices[card.otherwise]);
+        this.notice(p, `Report ${r.number} expired · you did nothing · ${said}`);
       }
-      if ((this.week + this.players.indexOf(p)) % 4 === 0) this.addReport(p);
+      this.deliver(p);
+      if ((this.week + this.players.indexOf(p)) % 4 === 0) this.addReport(p, this.draw(p));
     }
 
     for (const coup of [...this.coups]) {
@@ -289,21 +455,11 @@ export class World {
     switch (a.t) {
       case 'stamp': {
         const i = me.reports.findIndex((r) => r.id === a.reportId);
-        const choice = me.reports[i]?.choices[a.choice];
+        const held = me.reports[i];
+        const choice = held && cardById(held.card).choices[a.choice];
         if (!choice) return '';
         me.reports.splice(i, 1);
-        if (choice.money) {
-          this.money(me, choice.money, choice.label.toLowerCase());
-          this.trace(me, 1);
-        }
-        if (choice.suspicion) this.suspect(me, choice.suspicion);
-        const prop = this.holderOf('propaganda');
-        if (prop && prop !== me) {
-          if (choice.special === 'forward') this.suspect(prop, 10);
-          if (choice.special === 'keep') me.files.add(prop.id);
-          if (choice.special === 'burn') me.favours[prop.id] = 'owes';
-        }
-        return choice.effect;
+        return this.applyChoice(me, held, choice);
       }
       case 'manage': {
         if (!this.postsOf(me).includes(a.post)) return '';
@@ -427,9 +583,10 @@ export class World {
     const joined = (id: string) => coup.answers[id] === 'join' || coup.answers[id] === 'pretend';
     let strength = plotter.role === 'leader' ? 0 : ministryInfo(plotter.role as Ministry).power;
     if (this.postsOf(plotter).includes('army')) strength += this.ministries.army.divisions;
+    strength += plotter.backing;
     const loyal = this.ministers().filter((m) => m !== plotter && m.campWeeks === 0 && !joined(m.id));
     for (const m of this.ministers()) if (m !== plotter && coup.answers[m.id] === 'join' && m.campWeeks === 0) strength += ministryInfo(m.role as Ministry).power;
-    return { strength, defence: 4 + loyal.length + Math.round(plotter.suspicion / 20) + (this.oathWeeks > 0 ? 2 : 0) };
+    return { strength, defence: 4 + loyal.length + Math.round(plotter.suspicion / 20) + (this.oathWeeks > 0 ? 2 : 0) + this.guard };
   }
 
   private invite(me: PlayerState, target?: PlayerState): string {
@@ -501,6 +658,9 @@ export class World {
     const plotter = this.player(coup.instigator)!;
     if (plotter.campWeeks > 0 || plotter.role === 'leader') return;
     const { strength, defence } = this.coupNumbers(coup);
+    // Whatever happens, the regiments and guards that were won over go back to barracks.
+    for (const p of this.players) p.backing = 0;
+    this.guard = 0;
     const mood = Math.floor(this.rnd() * 3);
     const traitor = Object.entries(coup.answers).find(([id, a]) => a === 'pretend' && this.player(id)!.campWeeks === 0);
     const joiners = Object.entries(coup.answers).filter(([, a]) => a === 'join').map(([id]) => this.player(id)!);
@@ -538,6 +698,7 @@ export class World {
     if (p.role === 'leader') return;
     p.campWeeks = weeks;
     p.tapping = null;
+    p.backing = 0;
     const own = this.coupOf(p);
     if (own) this.dropCoup(own);
     if (p.moneyAbroad) p.campReason = `${reason} Your money abroad is safe.`;
@@ -622,7 +783,8 @@ export class World {
       campReason: me.campReason,
       weeksAsLeader: me.weeksAsLeader,
       log: me.log.slice(0, 20),
-      reports: me.reports,
+      reports: me.reports.map((r) => this.reportView(me, r)),
+      backing: me.backing,
       favours: me.favours,
       files: [...me.files],
       tapping: me.tapping,
@@ -636,7 +798,7 @@ export class World {
       official: { ...this.ministries.propaganda },
       ministries,
       sees,
-      ...(leader ? { capital: this.capital, oathWeeks: this.oathWeeks, orderCosts: Object.fromEntries(ORDERS.map((o) => [o.name, this.orderCost(o)])) } : {}),
+      ...(leader ? { capital: this.capital, guard: this.guard, oathWeeks: this.oathWeeks, orderCosts: Object.fromEntries(ORDERS.map((o) => [o.name, this.orderCost(o)])) } : {}),
       lines,
       waits: this.waitsFor(me),
       coup,

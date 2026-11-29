@@ -3,7 +3,7 @@ import { VIEW_H, VIEW_W } from '../config';
 import { label } from '../art/objects';
 import { paintTexture } from '../art/painter';
 import { hex, type Colour } from '../art/palette';
-import { ministryInfo, type Report } from '@cabinet/shared';
+import { ministryInfo, stampLines, type Report } from '@cabinet/shared';
 import type { Game } from '../game/game';
 import { wrap } from './sheet';
 import { play } from './sound';
@@ -92,8 +92,10 @@ export class ReportView {
       add(12, 8, `REPORT ${r.number}`, 'ink', { role: 'heading' });
       add(PAPER_W - 12, 8, `${r.due} WEEK${r.due === 1 ? '' : 'S'} LEFT`, r.due <= 1 ? 'red' : 'iron', { align: 'right' });
       const to = this.g.isLeader ? 'the Great Leader' : ministryInfo(this.g.myMinistry).title;
-      const meta = add(12, 36, wrap(`${this.g.view.nation}\nFrom: ${r.from}\nTo: ${to}`, PAPER_W - 24), 'iron');
+      const meta = add(12, 36, wrap(`${this.g.view.nation}\nFrom: ${r.from}${r.sender ? ` (${r.sender})` : ''}\nTo: ${to}`, PAPER_W - 24), 'iron');
       const body = add(12, Math.round(36 + meta.height + 4), wrap(r.body, PAPER_W - 24));
+      // The note goes under the whole body (placed before the body is typed out).
+      if (r.note) add(12, Math.round(body.y + body.height + 10), wrap(r.note, PAPER_W - 24), 'plum');
       // The first time a report is read, its text comes off the typewriter letter by letter.
       if (!typed.has(r.id)) {
         typed.add(r.id);
@@ -109,7 +111,6 @@ export class ReportView {
           },
         });
       }
-      if (r.note) add(12, Math.round(body.y + body.height + 10), wrap(r.note, PAPER_W - 24), 'plum');
       paper.add(this.scene.add.image(12, BOX_Y, 'stamp-box').setOrigin(0));
       add(PAPER_W / 2, BOX_Y + 15, 'DECISION', 'paperShade', { role: 'heading', align: 'center' });
     }
@@ -141,10 +142,8 @@ export class ReportView {
         });
       }
       // The name tag stays on the desk; only the stamp moves.
-      const words = choice.label.split(' ');
-      const half = Math.ceil(words.length / 2);
-      const text = words.length > 1 ? `${words.slice(0, half).join(' ')}\n${words.slice(half).join(' ')}` : choice.label;
-      const shady = !!choice.money;
+      const text = stampLines(choice.label).join('\n');
+      const shady = choice.shady;
       const tag = this.scene.add.container(sx, sy + 102, [
         this.scene.add.rectangle(0, 0, 88, 38, hex('paper')).setOrigin(0).setStrokeStyle(1, hex('ink')),
         label(this.scene, { x: 44, y: 6, s: text, c: shady ? 'red' : 'ink', align: 'center' }),

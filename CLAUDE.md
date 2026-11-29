@@ -33,4 +33,4 @@ docs/DESIGN.md: the rules. docs/PLAN-V1.md: milestones for version 1.
   (starting both through one `pnpm -r --parallel` hangs Vite inside the pane).
 - The pane's stop leaves node processes running: before restarting, stop this project's
   leftover `node` processes (ports 5173 and 2567) or the server fails with EADDRINUSE.
-- `pnpm typecheck`, `pnpm build`.
+- `pnpm typecheck`, `pnpm build`, `pnpm --filter @cabinet/shared test` (rules and report cards).

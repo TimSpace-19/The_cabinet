@@ -1,6 +1,7 @@
 import { MINISTRY_POSTS, type Ministry } from '../posts';
 import { MANAGEMENT, ORDERS } from './actions';
 import { SMALL_TALK } from './content';
+import { cardById } from './reports';
 import type { World } from './world';
 
 /**
@@ -19,7 +20,8 @@ export function botsAct(w: World, rnd: () => number = Math.random): void {
     // Reports: stamp the oldest one sometimes, mostly the safe choices.
     if (bot.reports.length && chance(0.35)) {
       const r = bot.reports[0];
-      const choice = chance(0.25) ? Math.floor(rnd() * r.choices.length) : r.choices.findIndex((c) => !c.money && (c.suspicion ?? 0) <= 0);
+      const choices = cardById(r.card).choices;
+      const choice = chance(0.25) ? Math.floor(rnd() * choices.length) : choices.findIndex((c) => !c.effects.money && (c.effects.suspicion ?? 0) <= 0);
       w.act(bot.id, { t: 'stamp', reportId: r.id, choice: Math.max(0, choice) });
     }
 
