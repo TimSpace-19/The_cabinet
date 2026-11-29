@@ -72,7 +72,7 @@ test('a new Leader does not honour the old medals, and the camp strips them', ()
   const w = world();
   w.capital = 10;
   w.act(LEADER, { t: 'medal', target: 'p3', rank: 0, name: 'A' });
-  w.sendToCamp(w.player('p3')!, 'Test.', 4);
+  w.sendToCamp(w.player('p3')!, 'Test.', 'short', 4);
   assert.equal(w.player('p3')!.medal, null);
 
   w.act(LEADER, { t: 'medal', target: 'p2', rank: 0, name: 'B' });

@@ -31,7 +31,7 @@ const thin = 'Not enough cash in the safe. Bring some home from Zurich';
 export const MANAGEMENT: { [P in Post]: Management<P> } = {
   army: {
     title: 'ARMY MANAGEMENT',
-    hint: 'Tanks are what take the palace. Move them carefully: every move is seen by someone.',
+    hint: 'Tanks take the palace: under 150 your coup is weaker. A parade of 80% hides a coup from the Leader.',
     meters: (m) => [['TANKS', String(m.tanks)], ['LOYALTY', `${m.loyalty}%`], ['IN CAPITAL', `${m.divisions} OF 3`], ['PARADE', `${m.parade}%`]],
     actions: [
       {
@@ -54,13 +54,14 @@ export const MANAGEMENT: { [P in Post]: Management<P> } = {
         },
       },
       {
-        name: 'Sell a tank for scrap', wait: 3, effect: '+80 cash · a trace is left', shady: true,
+        name: 'Sell tanks for scrap', wait: 3, effect: '-10 tanks · +80 cash · a trace is left', shady: true,
         run: (w, me) => {
           const m = w.ministries.army;
-          m.tanks--;
-          w.money(me, 80, 'tank sold for scrap');
+          if (m.tanks < 10) return w.refuse('There are no tanks left to sell');
+          m.tanks -= 10;
+          w.money(me, 80, 'tanks sold for scrap');
           w.trace(me, 1);
-          return `Tank ${300 + m.tanks} never existed`;
+          return `Tanks ${300 + m.tanks} to ${309 + m.tanks} never existed`;
         },
       },
       {
@@ -79,13 +80,12 @@ export const MANAGEMENT: { [P in Post]: Management<P> } = {
   police: {
     title: 'SECRET POLICE MANAGEMENT',
     hint: 'You know everything. Decide what the Leader is allowed to know.',
-    meters: (m) => [['FILES', String(m.files)], ['TAPPED', String(m.tapped)], ['ARRESTS', String(m.arrests)], ['REAL MOOD', `${m.realMood}%`]],
+    meters: (m) => [['FILES', String(m.files)], ['REAL MOOD', `${m.realMood}%`]],
     actions: [
       {
         name: "Tap a minister's phone", effect: 'Hear their private lines and parties', shady: false, target: true,
-        run: (w, me, t) => {
+        run: (_w, me, t) => {
           me.tapping = t!.id;
-          w.ministries.police.tapped++;
           return `Headphones on. You are listening to ${t!.name}`;
         },
       },
@@ -123,14 +123,13 @@ export const MANAGEMENT: { [P in Post]: Management<P> } = {
   treasury: {
     title: 'TREASURY MANAGEMENT',
     hint: 'Money buys loyalty, tanks and silence. Everyone wants some of yours.',
-    meters: (m) => [['BUDGET', m.budget.toLocaleString('en')], ['INFLATION', `${m.inflation}%`], ['PRINTED', String(m.printed)], ['LEAKS', `${m.leak}/WK`]],
+    meters: (m) => [['BUDGET', m.budget.toLocaleString('en')], ['INFLATION', `${m.inflation}%`], ['LEAKS', `${m.leak}/WK`]],
     actions: [
       {
         name: 'Print money', wait: 2, effect: 'Budget +1,000 · inflation +4%', shady: false,
         run: (w) => {
           const m = w.ministries.treasury;
           m.budget += 1000;
-          m.printed++;
           m.inflation += 4;
           return 'The press runs all night. Bread costs more tomorrow';
         },
@@ -169,15 +168,15 @@ export const MANAGEMENT: { [P in Post]: Management<P> } = {
 
   propaganda: {
     title: 'PROPAGANDA MANAGEMENT',
-    hint: 'You decide what is true today. The election result must only go up.',
+    hint: 'You decide what is true. Mood 99%+ feeds the Leader capital; elections of 200%+ guard the throne.',
     meters: (m) => [['MOOD', `${m.mood}%`], ['ELECTION', `${m.election}%`], ['HEADLINE', m.headline]],
     actions: [
       {
-        name: 'Headline: "Record harvest!"', effect: 'Official mood +0.1%', shady: false,
+        name: 'Headline: "Record harvest!"', effect: 'Official mood +0.5% (99%+: more capital for the Leader)', shady: false,
         run: (w) => {
           const m = w.ministries.propaganda;
           m.headline = 'RECORD HARVEST!';
-          m.mood = Math.round((m.mood + 0.1) * 10) / 10;
+          m.mood = Math.min(100, Math.round((m.mood + 0.5) * 10) / 10);
           return 'Nobody has seen the harvest. Everyone celebrates it';
         },
       },
@@ -191,7 +190,7 @@ export const MANAGEMENT: { [P in Post]: Management<P> } = {
         },
       },
       {
-        name: 'Raise the election result', wait: 2, effect: 'Suspicion -8 (less if repeated)', shady: false,
+        name: 'Raise the election result', wait: 2, effect: "Suspicion -8 (less if repeated) · the Leader's defence", shady: false,
         run: (w, me) => {
           const m = w.ministries.propaganda;
           m.election += 30 + Math.floor(Math.random() * 60);

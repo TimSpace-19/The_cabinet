@@ -35,7 +35,7 @@ export function briefingFor(role: Role): Briefing {
         ['YOUR EYES', "Informants say who looks CALM, NERVOUS or SHIFTY, often wrongly. Rumours of 'parties' reach your phone. Listen to who reports plots."],
       ],
       right: [
-        ['BEWARE', 'A successful coup loots the palace: all the cash in your safe and a quarter of your Swiss account. Repeating an order soon costs double. A loyalty oath adds to your defence for a while.'],
+        ['BEWARE', 'A successful coup loots the palace: all the cash in your safe and a quarter of your Swiss account. Repeating an order soon costs double. A loyalty oath and election results of 200%+ add to your defence.'],
         ['YOUR DESK', 'DECREE BOOK: write up to 3 decrees every half year; THE DAILY TRUTH prints them for everyone. MEDALS: pin them on loyal ministers for more defence. MIRROR: admire yourself, once a month, for +1 capital. The rest works like any minister\'s desk.'],
       ],
     };

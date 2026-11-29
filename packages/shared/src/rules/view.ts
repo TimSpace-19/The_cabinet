@@ -101,9 +101,9 @@ export type Reading = 'calm' | 'nervous' | 'shifty';
 
 export interface MinistryStats {
   army: { tanks: number; loyalty: number; divisions: number; parade: number };
-  police: { files: number; tapped: number; arrests: number; realMood: number };
+  police: { files: number; realMood: number };
   /** `leak`: what skims took from the budget last week (nobody knows whose). */
-  treasury: { budget: number; inflation: number; printed: number; leak: number };
+  treasury: { budget: number; inflation: number; leak: number };
   propaganda: { mood: number; election: number; headline: string };
 }
 
@@ -157,6 +157,9 @@ export interface PlayerView {
   suspicion: number;
   campWeeks: number;
   campReason: string;
+  /** Ore dug in the camp mine and the ore that sets you free (0 outside the camp). */
+  ore: number;
+  quota: number;
   weeksAsLeader: number;
   /** Weeks paid as a comrade of the revolution (25 each). */
   weeksAsComrade: number;
@@ -229,4 +232,5 @@ export type GameAction =
   | { t: 'decree'; title: string }
   | { t: 'undecree'; index: number }
   | { t: 'react'; applaud: boolean }
-  | { t: 'pause'; on: boolean };
+  | { t: 'pause'; on: boolean }
+  | { t: 'dig' };

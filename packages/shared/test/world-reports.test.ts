@@ -126,7 +126,7 @@ test('guard adds to the defence', () => {
 test('the camp takes your backing', () => {
   const w = world();
   stampWith(w, 'p0', { backing: 1 });
-  w.sendToCamp(w.player('p0')!, 'Test.', 2);
+  w.sendToCamp(w.player('p0')!, 'Test.', 'short', 2);
   assert.equal(w.player('p0')!.backing, 0);
 });
 
@@ -184,7 +184,7 @@ test('a follow-up lands when its week comes', () => {
 test('a follow-up waits for a player in the camp', () => {
   const w = world();
   stampWith(w, 'p0', { followup: { card: 'treasury.chandelier', weeks: 3 } });
-  w.sendToCamp(w.player('p0')!, 'Test.', 6);
+  w.sendToCamp(w.player('p0')!, 'Test.', 'short', 6);
   for (let i = 0; i < 5; i++) w.tick();
   assert.ok(!holds(w, 'p0', 'treasury.chandelier'));
   for (let i = 0; i < 2; i++) w.tick();
@@ -242,7 +242,7 @@ test('sending to your own merged desk reaches nobody, the rest still happens', (
 
 test('sending to a minister in the camp reaches nobody', () => {
   const w = world();
-  w.sendToCamp(w.player('p2')!, 'Test.', 4);
+  w.sendToCamp(w.player('p2')!, 'Test.', 'short', 4);
   stampWith(w, 'p0', { send: { to: 'treasury', card: 'treasury.boots' } });
   assert.ok(!holds(w, 'p2', 'treasury.boots'));
 });

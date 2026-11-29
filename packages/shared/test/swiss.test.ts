@@ -38,7 +38,7 @@ test('the camp takes a third of the cash in the safe, never the Swiss account', 
   const me = w.player('p2')!;
   me.cash = 300;
   me.swiss = 900;
-  w.sendToCamp(me, 'Test.', 4);
+  w.sendToCamp(me, 'Test.', 'short', 4);
   assert.equal(me.cash, 200);
   assert.equal(me.swiss, 900);
 });

@@ -16,7 +16,7 @@ export interface PostInfo {
 
 export const POSTS: Record<Post, PostInfo> = {
   army: { name: 'Army', title: 'Minister of the Army', brings: 'tanks', power: 3 },
-  police: { name: 'Secret Police', title: 'Minister of Secret Police', brings: 'arrests', power: 3 },
+  police: { name: 'Secret Police', title: 'Minister of Secret Police', brings: 'files', power: 3 },
   treasury: { name: 'Treasury', title: 'Minister of the Treasury', brings: 'money', power: 2 },
   propaganda: { name: 'Propaganda', title: 'Minister of Propaganda', brings: 'public opinion', power: 2 },
 };

@@ -82,7 +82,7 @@ test('joiners of a winning coup earn comrade weeks while that Leader rules, not 
   assert.equal(w.player('p2')!.weeksAsComrade, 0);
   assert.equal(w.viewFor('p1').weeksAsComrade, 3);
 
-  w.sendToCamp(comrade, 'test', 2);
+  w.sendToCamp(comrade, 'test', 'short', 2);
   w.tick();
   assert.equal(comrade.weeksAsComrade, 3);
   w.tick();
@@ -157,7 +157,7 @@ test('the hidden noise stays within ±15 and is drawn again every 4 weeks and af
   const p = w.player('p1')!;
   let redrawn = false;
   for (let i = 0; i < 20 && !redrawn; i++) {
-    w.sendToCamp(p, 'test', 1);
+    w.sendToCamp(p, 'test', 'short', 1);
     p.noise = 99;
     w.tick();
     redrawn = p.noise !== 99;

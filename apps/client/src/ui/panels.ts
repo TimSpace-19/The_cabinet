@@ -379,7 +379,7 @@ export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
     left.row('Real mood', police ? `${police.realMood}%` : secret);
     left.row('Tanks · in the capital', army ? `${army.tanks} · ${army.divisions} of 3` : secret);
     left.row('Budget · inflation', treasury ? `${n(treasury.budget)} · ${treasury.inflation}%` : secret);
-    left.row('Files · lines tapped', police && !leader ? `${police.files} · ${police.tapped}` : secret);
+    left.row('Files', police && !leader ? String(police.files) : secret);
     left.row("Leader's capital", v.capital !== undefined ? String(v.capital) : secret);
 
     const right = col(308, CABINET_W);
@@ -435,7 +435,7 @@ export function capitalPanel(scene: Phaser.Scene, g: Game, onClose: Close): Shee
     s.text(s.w - 34, 9, `${capital} AVAILABLE`, { c: 'red', align: 'right' });
     if (v.guard) s.text(s.w / 2, 9, `PALACE GUARD +${v.guard}`, { c: 'plum', align: 'center' });
     s.rule(26);
-    const hint = s.text(12, 34, 'Capital grows by 1 every 4 weeks. An order repeated within 12 weeks costs double: the paranoia tax.', { c: 'iron', wrap: s.w - 24 });
+    const hint = s.text(12, 34, 'Capital grows by 1 every 4 weeks, and 1 more every 8 while the official mood is 99%+. An order repeated within 12 weeks costs double.', { c: 'iron', wrap: s.w - 24 });
     let y = Math.round(34 + hint.height + 4);
     // The informants' guess at every minister's suspicion: only the Leader hears it, and it can be wrong.
     const ministers = v.players.filter((p) => p.role !== 'leader');

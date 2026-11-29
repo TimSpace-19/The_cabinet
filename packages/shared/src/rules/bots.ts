@@ -13,7 +13,12 @@ import type { World } from './world';
 export function botsAct(w: World, rnd: () => number = Math.random): void {
   if (w.paused || w.over) return;
   for (const bot of w.players) {
-    if (!bot.test || bot.campWeeks > 0) continue;
+    if (!bot.test) continue;
+    if (bot.campWeeks > 0) {
+      // In the mine: 0-4 ore a week, about two on average.
+      for (let i = Math.floor(rnd() * 5); i > 0; i--) w.act(bot.id, { t: 'dig' });
+      continue;
+    }
     const others = w.players.filter((p) => p !== bot && p.role !== 'leader' && p.campWeeks === 0);
     const chance = (p: number) => rnd() < p;
 

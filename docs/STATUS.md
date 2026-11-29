@@ -356,9 +356,55 @@ boring"; it found nine points, ranked worst first. The user chose to fix the fir
   to an old deck holding shared cards seen elsewhere (a card 3 times). `draw` now takes the
   least-seen card left in the deck.
 - Tests: `packages/shared/test/incentives.test.ts` (10); 216 in all pass.
-- Still open from the third review: camp players have nothing to do (3, = idea F), numbers
-  that change no rule (4), the deck used up in one game (5), passive skim (6), the idle
+- Still open from the third review (3 and 4 are done below): the deck used up in one game (5), passive skim (6), the idle
   Leader (7), no public moment (8), small pacing points (9).
+
+## The labour camp mine (third review point 3, 29 Nov; not committed yet)
+
+Spec: `docs/superpowers/specs/2026-11-29-labour-camp-mine-design.md`; plan:
+`docs/superpowers/plans/2026-11-29-labour-camp-mine.md`. The user's idea: instead of a
+countdown, dig your way out of a mine.
+- **Sentences** (`CAMP_SENTENCES`): short = 50 ore or 24 weeks (2 min), harsh = 80 ore or
+  48 weeks (4 min), whichever comes first. Short: both audits and the 1-month purge; harsh:
+  the 2-month purge, the 85% purge, a failed coup. `sendToCamp(p, reason, sentence, weeks?)`.
+- **Digging**: Space or a click; 4 hits per ore (`HITS_PER_ORE`), a swing takes 300 ms
+  (`SWING_MS`), so 50 ore take at least a minute. The client counts hits and sends
+  `{ t: 'dig' }` per ore; the last ore releases at once ("You dug your way out" / "The guards
+  forgot you were there"). No anti-cheat (the user's call). Not counted while paused.
+  Space is read from the browser's own key event (Phaser's queue dropped quick presses).
+- **Look A, tunnel** (chosen on `?mine` over a propaganda poster), then made more mine-like
+  after a reference the user sent: cobbled walls, timber with bolts and braces, flickering
+  torches, lantern, barrels, a crate of ore, tools, rails, an ore cart that fills up, a
+  quota board, foreman lines on a loudspeaker (`src/art/mine.ts`, `src/ui/mine.ts`).
+  Then, at the user's wish, the prisoner digs **into the tunnel's own rock face** on the
+  right (layered rock with ore veins and rubble), not a pile of stones: a notch is cut into
+  the face in 4 steps as the quota fills (the back wall shows through), cracks start at its
+  bottom and the prisoner steps in after it. Mine No. 1620. Each hit plays the stamp sound for now (a real
+  pickaxe sound would need a CC0 download: ask first).
+- Test screen `?mine`: H short/harsh, R again. Test players dig 0-4 ore a week.
+- Tests: `packages/shared/test/mine.test.ts` (7); 244 in all pass. Checked in the browser:
+  `?mine` (12 ore from 48 presses; mashing capped by the swing) and the real camp in `?desk`
+  (ore counted by the world, released at the quota). The browser pane was hidden, so pacing
+  was checked by stepping the game loop by hand.
+
+## Numbers that matter (third review point 4, 29 Nov; not committed yet)
+
+Spec: `docs/superpowers/specs/2026-11-29-numbers-matter-design.md`. Every panel number now
+matters a little or is gone (the user chose the mix):
+- **Tanks**: under 150 (`TANKS_NEEDED`) the Army brings 1 less to a coup. "Sell tanks for
+  scrap" now sells 10 (+80, a trace).
+- **Parade**: at 80%+ (`PARADE_HIDES`) the Leader hears no "party" rumours; it fades 2% a
+  week.
+- **Official mood**: at 99%+ (`MOOD_PAYS`) the Leader gets 1 extra capital every 8 weeks; it
+  slips 0.1 a week; "Record harvest!" adds 0.5.
+- **Election = legitimacy** (`legitimacy()`): +1 defence per full 100% above 100, at most +2;
+  a coup resets it to 100% (was +40).
+- **Headline** stays a joke. **Removed**: ARRESTS, PRINTED, TAPPED counters; the Secret
+  Police "brings files".
+- Texts: Army and Propaganda hints and effect lines, the capital panel, the Leader's sealed
+  orders. Checked in the browser; all fit.
+- Tests: `packages/shared/test/numbers.test.ts` (8); 273 in all pass.
+- Noticed, not changed: in the capital panel the FREEZE row's text runs under the MAX button.
 
 ## Setup on the Windows PC (28 Nov 2026)
 

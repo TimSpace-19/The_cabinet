@@ -15,6 +15,7 @@ import { seenNews, showNewspaper } from '../ui/newspaper';
 import { nextSoundLevel, play, preload, soundLabel } from '../ui/sound';
 import { paintWindow } from '../art/window';
 import { wrap } from '../ui/sheet';
+import { MineView } from '../ui/mine';
 
 const HUD_H = 22;
 const WALL_BOTTOM = 150;
@@ -65,7 +66,7 @@ export class DeskScene extends Phaser.Scene {
   private overlay: Overlay | null = null;
   /** The newspaper on the desk right now. */
   private paper?: Phaser.GameObjects.Container;
-  private camp?: Phaser.GameObjects.Container;
+  private camp?: MineView;
   private holiday?: Phaser.GameObjects.Container;
   private results?: Phaser.GameObjects.Container;
   private overlayBanner?: Phaser.GameObjects.Container;
@@ -309,19 +310,15 @@ export class DeskScene extends Phaser.Scene {
     this.overlay?.render();
   }
 
-  /** The labour camp covers the whole desk until the sentence is over. */
+  /** The labour camp mine covers the whole desk until you dig your way out or the guards forget you. */
   private showCamp(): void {
-    const g = game;
+    const v = game.view;
     if (!this.camp) {
-      this.camp = this.add.container(0, 0).setDepth(90);
-      this.camp.add(this.add.rectangle(0, 0, VIEW_W, VIEW_H, hex('ink')).setOrigin(0).setInteractive());
+      this.camp = new MineView(this, () => game.act({ t: 'dig' }));
+      this.camp.root.setDepth(90);
     }
-    while (this.camp.length > 1) this.camp.removeAt(1, true);
-    this.camp.add([
-      O.label(this, { x: VIEW_W / 2, y: 110, s: 'LABOUR CAMP', size: 40, c: 'red', align: 'center' }),
-      O.label(this, { x: VIEW_W / 2, y: 160, s: wrap(g.view.campReason, 420), c: 'paper', align: 'center' }),
-      O.label(this, { x: VIEW_W / 2, y: 230, s: `BACK IN ${g.view.campWeeks} WEEK${g.view.campWeeks === 1 ? '' : 'S'}`, role: 'heading', c: 'paperShade', align: 'center' }),
-    ]);
+    this.camp.enabled = !v.paused;
+    this.camp.update({ ore: v.ore, quota: v.quota, weeks: v.campWeeks, reason: v.campReason });
   }
 
   /** The host paused the clock: a banner over everything, and only the host can lift it. */

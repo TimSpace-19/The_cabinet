@@ -17,6 +17,24 @@ export const WEEKS_PER_YEAR = 52;
 export const SCORE_PER_WEEK_AS_LEADER = 50;
 /** Comrades of the revolution: joiners of a winning coup, paid while their Leader rules. */
 export const SCORE_PER_WEEK_AS_COMRADE = 25;
+/** A labour camp sentence: dig the ore to get out, or wait for the guards to forget you. */
+export type Sentence = 'short' | 'harsh';
+/** Ore to dig, and weeks before the guards release you anyway (a week is 5 s: 2 and 4 minutes). */
+export const CAMP_SENTENCES: Record<Sentence, { ore: number; weeks: number }> = {
+  short: { ore: 50, weeks: 24 },
+  harsh: { ore: 80, weeks: 48 },
+};
+/** Pickaxe hits for one ore, and how long a swing takes (the client counts hits). */
+export const HITS_PER_ORE = 4;
+export const SWING_MS = 300;
+/** Below this many tanks the Army brings 1 less to a coup. */
+export const TANKS_NEEDED = 150;
+/** A parade this ready hides coups: no "party" rumours reach the Leader. It fades every week. */
+export const PARADE_HIDES = 80;
+export const PARADE_FADE = 2;
+/** While the official mood is this high, the Leader gets 1 extra capital every 8 weeks. It slips every week. */
+export const MOOD_PAYS = 99;
+export const MOOD_SLIP = 0.1;
 /** The Leader's informants guess each minister's suspicion within this many points. */
 export const SUSPICION_NOISE = 15;
 /** THE DAILY TRUTH prints the Leader's decrees every this many weeks (half a year). */
@@ -118,6 +136,9 @@ export interface PlayerState extends Seat {
   suspicion: number;
   campWeeks: number;
   campReason: string;
+  /** Ore dug in the labour camp, and the ore that sets you free (0 outside the camp). */
+  ore: number;
+  quota: number;
   weeksAsLeader: number;
   /** The Leader this player helped crown by really joining their coup (paid while they rule). */
   comradeOf: string | null;
@@ -200,8 +221,8 @@ export class World {
   players: PlayerState[];
   ministries: MinistryStats = {
     army: { tanks: 212, loyalty: 64, divisions: 1, parade: 40 },
-    police: { files: 3, tapped: 0, arrests: 0, realMood: 41 },
-    treasury: { budget: 5400, inflation: 3, printed: 0, leak: 0 },
+    police: { files: 3, realMood: 41 },
+    treasury: { budget: 5400, inflation: 3, leak: 0 },
     propaganda: { mood: 99.8, election: 146, headline: 'RECORD HARVEST!' },
   };
   capital = 5;
@@ -263,7 +284,7 @@ export class World {
     this.nation = setup.nation;
     this.totalWeeks = setup.eraYears * WEEKS_PER_YEAR;
     this.players = setup.players.map((s) => ({
-      ...s, connected: true, cash: 0, swiss: 0, wires: [], skim: 0, frozenWeeks: 0, medal: null, traces: 0, suspicion: 20, campWeeks: 0, campReason: '',
+      ...s, connected: true, cash: 0, swiss: 0, wires: [], skim: 0, frozenWeeks: 0, medal: null, traces: 0, suspicion: 20, campWeeks: 0, campReason: '', ore: 0, quota: 0,
       weeksAsLeader: 0, comradeOf: null, weeksAsComrade: 0, noise: 0, log: [], reports: [], decks: {}, seen: {}, backing: 0, pending: [], favours: {}, files: new Set(), tapping: null,
     }));
     for (const p of this.players) p.noise = this.drawNoise();
@@ -610,19 +631,17 @@ export class World {
       if (this.ministries.treasury.inflation >= 15) police.realMood = clamp(police.realMood - 2, 0, 100);
     }
     if (this.oathWeeks > 0) this.oathWeeks--;
+    // A cheering nation pays the Leader in capital; the cheering and the parade both fade.
+    const m = this.ministries;
+    if (this.week % 8 === 0 && m.propaganda.mood >= MOOD_PAYS) this.capital++;
+    m.propaganda.mood = Math.max(0, Math.round((m.propaganda.mood - MOOD_SLIP) * 10) / 10);
+    m.army.parade = Math.max(0, m.army.parade - PARADE_FADE);
 
     this.ministries.treasury.leak = 0;
     for (const p of this.players) {
       this.bank(p);
       if (p.campWeeks > 0) {
-        p.campWeeks--;
-        if (p.campWeeks === 0) {
-          p.suspicion = 30;
-          p.traces = 0;
-          p.noise = this.drawNoise();
-          this.notice(p, 'You are back. Your old office is waiting. Smile.');
-          this.notice('all', `${p.name} is back from the labour camp.`);
-        }
+        if (--p.campWeeks === 0) this.release(p, false);
         continue;
       }
       for (const r of p.reports) r.due--;
@@ -640,7 +659,7 @@ export class World {
     for (const coup of [...this.coups]) {
       if (coup.weeks == null) continue;
       coup.weeks--;
-      if (coup.weeks === 2 && leader) {
+      if (coup.weeks === 2 && leader && !this.paradeHides()) {
         const plotter = this.player(coup.instigator)!;
         this.notice(leader, this.rnd() < 0.4 ? `Rumour: ${plotter.name} has ordered a very large cake.` : 'Rumour: someone in the cabinet is planning a party.');
       }
@@ -663,8 +682,8 @@ export class World {
 
     for (const p of this.ministers()) {
       if (p.campWeeks > 0) continue;
-      if (this.week % 10 === 0 && p.traces >= 4 && this.rnd() < 0.5) this.sendToCamp(p, `The state audit found ${p.traces} traces of corruption.`, 6);
-      else if (p.suspicion >= PURGE_AT) this.sendToCamp(p, 'The Leader no longer trusts you. Purged.', 8);
+      if (this.week % 10 === 0 && p.traces >= 4 && this.rnd() < 0.5) this.sendToCamp(p, `The state audit found ${p.traces} traces of corruption.`, 'short');
+      else if (p.suspicion >= PURGE_AT) this.sendToCamp(p, 'The Leader no longer trusts you. Purged.', 'harsh');
     }
   }
 
@@ -692,6 +711,7 @@ export class World {
     if (a.t === 'read') return this.markRead(me, a.line);
     if (a.t === 'pause') return this.setPaused(me, a.on);
     if (this.paused) return this.notice(me, 'The nation is on holiday.');
+    if (a.t === 'dig') return this.dig(me);
     if (me.campWeeks > 0) return this.notice(me, 'You are in the labour camp.');
     const said = this.run(me, a);
     if (said) this.notice(me, said);
@@ -847,7 +867,7 @@ export class World {
       const t = target!;
       this.notice(t, 'Auditors went through your drawers today.');
       if (t.traces >= 4) {
-        this.sendToCamp(t, `The Leader's audit found ${t.traces} traces of corruption.`, 6);
+        this.sendToCamp(t, `The Leader's audit found ${t.traces} traces of corruption.`, 'short');
         return `The audit found ${t.traces} traces. ${t.name} is on the train.`;
       }
       return `${t.name}: ${t.traces} traces. Clean, for now.`;
@@ -861,7 +881,7 @@ export class World {
     }
     if (o.name === 'PURGE') {
       const t = target!;
-      this.sendToCamp(t, 'The Great Leader has purged you.', months === 2 ? 8 : 4);
+      this.sendToCamp(t, 'The Great Leader has purged you.', months === 2 ? 'harsh' : 'short');
       this.notice('all', `${t.name} has left for the labour camp.`);
       return '';
     }
@@ -905,8 +925,18 @@ export class World {
   powerOf(p: PlayerState): number {
     if (p.role === 'leader') return 0;
     let power = ministryInfo(p.role as Ministry).power;
-    if (this.postsOf(p).includes('army')) power += this.armyLoyaltyBonus();
+    if (this.postsOf(p).includes('army')) power += this.armyLoyaltyBonus() - (this.ministries.army.tanks < TANKS_NEEDED ? 1 : 0);
     return power;
+  }
+
+  /** The Leader's legitimacy: +1 defence for every full 100% of election result above 100, at most +2. */
+  legitimacy(): number {
+    return Math.min(2, Math.max(0, Math.floor((this.ministries.propaganda.election - 100) / 100)));
+  }
+
+  /** A big enough parade drowns out the rumours of a coup. */
+  paradeHides(): boolean {
+    return this.ministries.army.parade >= PARADE_HIDES;
   }
 
   /** -1 under 40% officers' loyalty, +1 at 80% or more. */
@@ -937,7 +967,7 @@ export class World {
     const medals = loyal.reduce((sum, m) => sum + (m.medal ? MEDAL_RANKS[m.medal.rank].defence : 0), 0);
     // Pretenders bring their ministry to the Leader's side on the day (the plotter does not know).
     const turned = asSeen ? 0 : this.ministers().filter((m) => m !== plotter && coup.answers[m.id] === 'pretend' && m.campWeeks === 0).reduce((sum, m) => sum + this.powerOf(m), 0);
-    return { strength, defence: 4 + loyal.length + medals + turned + Math.round(plotter.suspicion / 20) + (this.oathWeeks > 0 ? 2 : 0) + this.guard };
+    return { strength, defence: 4 + loyal.length + medals + turned + this.legitimacy() + Math.round(plotter.suspicion / 20) + (this.oathWeeks > 0 ? 2 : 0) + this.guard };
   }
 
   private invite(me: PlayerState, target?: PlayerState): string {
@@ -1001,7 +1031,7 @@ export class World {
     coup.weeks = 6;
     if (coup.lineId) this.say(coup.lineId, 'sys', 'The party starts in 6 weeks.');
     const leader = this.leader;
-    if (leader) this.notice(leader, 'Rumour: someone in the cabinet is planning a party.');
+    if (leader && !this.paradeHides()) this.notice(leader, 'Rumour: someone in the cabinet is planning a party.');
     return 'The countdown has started. Act normal';
   }
 
@@ -1046,7 +1076,8 @@ export class World {
       this.capital = 5;
       this.lastOrder = {};
       this.oathWeeks = 0;
-      this.ministries.propaganda.election += 40;
+      // The new Leader's first election: legitimacy starts from nothing.
+      this.ministries.propaganda.election = 100;
       this.lastCoupWeek = this.week;
       this.draftDecrees = [];
       this.print({ kind: 'coup', headline: `${plotter.name} IS THE NEW GREAT LEADER`, about: plotter.id });
@@ -1061,7 +1092,7 @@ export class World {
       this.money(t, 200, 'reward for loyalty');
       this.suspect(t, -20);
     }
-    for (const p of [plotter, ...joiners]) this.sendToCamp(p, `The coup failed. ${why}`, 8);
+    for (const p of [plotter, ...joiners]) this.sendToCamp(p, `The coup failed. ${why}`, 'harsh');
     this.print({ kind: 'failed', headline: `PLOT AGAINST ${old?.name ?? 'THE LEADER'} CRUSHED`, about: plotter.id });
     this.notice('all', `A coup against ${old?.name ?? 'the Leader'} has failed. ${[plotter, ...joiners].map((p) => p.name).join(', ')} leave for the labour camp.`);
   }
@@ -1118,9 +1149,12 @@ export class World {
 
   // ------------------------------------------------------------ labour camp
 
-  sendToCamp(p: PlayerState, reason: string, weeks: number): void {
+  /** Off to the mine: dig the sentence's ore, or wait `weeks` for the guards (tests pass fewer). */
+  sendToCamp(p: PlayerState, reason: string, sentence: Sentence, weeks = CAMP_SENTENCES[sentence].weeks): void {
     if (p.role === 'leader') return;
     p.campWeeks = weeks;
+    p.ore = 0;
+    p.quota = CAMP_SENTENCES[sentence].ore;
     p.tapping = null;
     p.backing = 0;
     const own = this.coupOf(p);
@@ -1134,6 +1168,24 @@ export class World {
     p.skim = 0;
     if (p.medal) this.loseMedal(p, `${p.name}'s ${this.medalTitle(p.medal)} was stripped at the camp gate.`);
     p.campReason = `${reason} A third of the cash in your safe is confiscated.${p.swiss > 0 ? ' Your Swiss account is safe.' : ''}`;
+  }
+
+  /** One ore from the camp mine; the last one of the quota sets you free at once. */
+  private dig(p: PlayerState): void {
+    if (p.campWeeks === 0) return;
+    if (++p.ore >= p.quota) this.release(p, true);
+  }
+
+  /** Out of the camp, by digging or because the guards forgot you. */
+  private release(p: PlayerState, dug: boolean): void {
+    p.campWeeks = 0;
+    p.ore = 0;
+    p.quota = 0;
+    p.suspicion = 30;
+    p.traces = 0;
+    p.noise = this.drawNoise();
+    this.notice(p, dug ? 'You dug your way out. Your old office is waiting. Smile.' : 'The guards forgot you were there. Your old office is waiting. Smile.');
+    this.notice('all', `${p.name} is back from the labour camp.`);
   }
 
   // ------------------------------------------------------------ what each player sees
@@ -1213,6 +1265,8 @@ export class World {
       suspicion: me.suspicion,
       campWeeks: me.campWeeks,
       campReason: me.campReason,
+      ore: me.ore,
+      quota: me.quota,
       weeksAsLeader: me.weeksAsLeader,
       weeksAsComrade: me.weeksAsComrade,
       log: me.log.slice(0, 20),
