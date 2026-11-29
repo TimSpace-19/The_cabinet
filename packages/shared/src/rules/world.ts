@@ -2,7 +2,7 @@ import type { LeaderLook } from '../look';
 import { MINISTRY_POSTS, type EraYears, type Ministry, type Post, type Role } from '../posts';
 import { DIRTY_DEALS, MANAGEMENT, ORDERS, type Order } from './actions';
 import { ministryInfo } from './content';
-import { cardById, deskCards, effectLine, fillText, type Desk, type Effect, type ReportCard, type StampChoice, type TextContext } from './reports';
+import { CARDS, cardById, deskCards, effectLine, fillText, type Desk, type Effect, type ReportCard, type StampChoice, type TextContext } from './reports';
 import type {
   Answer, ChatMessage, CoupView, GameAction, LedgerEntry, LineView, MinistryStats, News, PlayerView, Report, SeenAnswer,
 } from './view';
@@ -15,9 +15,22 @@ import type {
 
 export const WEEKS_PER_YEAR = 52;
 export const SCORE_PER_WEEK_AS_LEADER = 50;
+/** THE DAILY TRUTH prints the Leader's decrees every this many weeks (half a year). */
+export const DECREE_WEEKS = 26;
+export const MAX_DECREES = 3;
+export const DECREE_LETTERS = 40;
+export const NOTHING_TO_ADD = 'THE GREAT LEADER HAS NOTHING TO ADD. ALL IS WELL.';
+/** The chance that a minister gets a report about carrying out a freshly printed decree. */
+const DECREE_REPORT_CHANCE = 0.4;
 /** A repeated Leader order costs double if the last one was this recent (paranoia tax). */
 const PARANOIA_WEEKS = 12;
 const PURGE_AT = 85;
+/** Calm-down actions repeated within this many weeks work half as well each time. */
+export const FADE_WEEKS = 12;
+/** A fallen Leader loses this share of the money abroad (all money at home is looted). */
+export const LOOT_ABROAD = 0.25;
+/** Refusing or reporting someone you owe pays them back this much. */
+export const FAVOUR_PRICE = 150;
 const MAX_REPORTS = 9;
 
 export interface Seat {
@@ -37,7 +50,8 @@ export interface WorldSetup {
 export interface PlayerState extends Seat {
   connected: boolean;
   ledger: number;
-  moneyAbroad: boolean;
+  /** The part of the ledger kept abroad: safe from the camp, only 25% lost in a palace loot. */
+  abroad: number;
   traces: number;
   suspicion: number;
   campWeeks: number;
@@ -67,6 +81,8 @@ export interface HeldReport {
   due: number;
   /** Player id of whoever sent it from another desk. */
   sender?: string;
+  /** The decree a decree card is about. */
+  decree?: string;
 }
 
 interface Line {
@@ -113,7 +129,14 @@ export class World {
   guard = 0;
   /** Week of the last successful coup (tanks stay on the square for a while). */
   lastCoupWeek = -1;
-  news: News | null = null;
+  /** The latest front pages, oldest first (at most 3). */
+  papers: News[] = [];
+  /** The Leader's decrees for the next paper. Text only: they change no rule. */
+  draftDecrees: string[] = [];
+  decreeLog: { leader: string; title: string; week: number }[] = [];
+  /** The latest decrees paper ministers may still react to, and how each did (true: applaud). */
+  private votePaper: number | null = null;
+  private votes: Record<string, boolean> = {};
   /** Week each Leader order was last given (for the paranoia tax). */
   lastOrder: Record<string, number> = {};
   lines: Line[] = [];
@@ -126,6 +149,8 @@ export class World {
   private lastRead = new Map<string, number>();
   /** `${player}|${action}` → the week it can be used again. */
   private readyAt = new Map<string, number>();
+  /** `${player}|${action}` → weeks a fading action was used. */
+  private usedAt = new Map<string, number[]>();
   private refused = false;
 
   /** An action that could not be done: its message is shown, but it does not use up its turn. */
@@ -155,7 +180,7 @@ export class World {
     this.nation = setup.nation;
     this.totalWeeks = setup.eraYears * WEEKS_PER_YEAR;
     this.players = setup.players.map((s) => ({
-      ...s, connected: true, ledger: 0, moneyAbroad: false, traces: 0, suspicion: 20, campWeeks: 0, campReason: '',
+      ...s, connected: true, ledger: 0, abroad: 0, traces: 0, suspicion: 20, campWeeks: 0, campReason: '',
       weeksAsLeader: 0, log: [], reports: [], decks: {}, seen: {}, backing: 0, pending: [], favours: {}, files: new Set(), tapping: null,
     }));
     for (const p of this.players) for (let i = 0; i < 3; i++) this.addReport(p, this.draw(p), 4);
@@ -195,7 +220,26 @@ export class World {
 
   money(p: PlayerState, amount: number, what?: string): void {
     p.ledger += amount;
+    // Spending takes the money at home first, then what is abroad.
+    p.abroad = Math.max(0, Math.min(p.abroad, p.ledger));
     if (what) p.log.unshift({ week: this.week, what, amount });
+  }
+
+  /** Money in the country: what a camp or a palace loot can take. */
+  home(p: PlayerState): number {
+    return Math.max(0, p.ledger - p.abroad);
+  }
+
+  /**
+   * A calm-down action's effect: halved for every earlier use within FADE_WEEKS
+   * (6, 3, 2, 1, 0), so cleaning up is not a free routine.
+   */
+  fading(me: PlayerState, key: string, base: number): number {
+    const k = `${me.id}|${key}`;
+    const recent = (this.usedAt.get(k) ?? []).filter((wk) => this.week - wk < FADE_WEEKS);
+    recent.push(this.week);
+    this.usedAt.set(k, recent);
+    return Math.round(base / 2 ** (recent.length - 1));
   }
 
   trace(p: PlayerState, n: number): void {
@@ -253,10 +297,10 @@ export class World {
   }
 
   /** Puts a card on a player's stack; false when the stack is full. */
-  private addReport(p: PlayerState, card: string, extraWeeks = 2, sender?: string): boolean {
+  private addReport(p: PlayerState, card: string, extraWeeks = 2, sender?: string, decree?: string): boolean {
     if (p.reports.length >= MAX_REPORTS) return false;
     const id = this.nextReportId++;
-    p.reports.push({ id, number: 4400 + id, card, due: cardById(card).due + extraWeeks, ...(sender ? { sender } : {}) });
+    p.reports.push({ id, number: 4400 + id, card, due: cardById(card).due + extraWeeks, ...(sender ? { sender } : {}), ...(decree ? { decree } : {}) });
     return true;
   }
 
@@ -287,6 +331,7 @@ export class World {
       leader: leader && { id: leader.id, name: leader.name },
       holders,
       sender: this.player(held.sender)?.name,
+      decree: held.decree,
       sees: this.seesOf(me),
       sendable: (to) => this.sendable(me, to),
     };
@@ -378,7 +423,12 @@ export class World {
 
     const leader = this.leader;
     if (leader) leader.weeksAsLeader++;
-    if (this.week % 4 === 0) this.capital++;
+    if (this.week % 4 === 0) {
+      this.capital++;
+      // Bread queues sour the real mood.
+      const police = this.ministries.police;
+      if (this.ministries.treasury.inflation >= 15) police.realMood = clamp(police.realMood - 2, 0, 100);
+    }
     if (this.oathWeeks > 0) this.oathWeeks--;
 
     for (const p of this.players) {
@@ -412,6 +462,20 @@ export class World {
         this.notice(leader, this.rnd() < 0.4 ? `Rumour: ${plotter.name} has ordered a very large cake.` : 'Rumour: someone in the cabinet is planning a party.');
       }
       if (coup.weeks <= 0) this.resolveCoup(coup);
+    }
+
+    // After the coups, so a new Leader's name is on the decrees paper.
+    const ruler = this.leader;
+    if (this.week % DECREE_WEEKS === 0 && ruler) {
+      const decrees = this.draftDecrees;
+      this.draftDecrees = [];
+      for (const title of decrees) this.decreeLog.push({ leader: ruler.id, title, week: this.week });
+      const said = Object.values(this.votes);
+      const applause = said.length ? { applause: { applaud: said.filter((v) => v).length, grumble: said.filter((v) => !v).length } } : {};
+      this.print({ kind: 'decrees', headline: decrees.length ? 'NEW DECREES' : NOTHING_TO_ADD, about: ruler.id, decrees, ...applause });
+      this.votes = {};
+      this.votePaper = decrees.length ? this.papers.at(-1)!.id : null;
+      if (decrees.length) this.decreeReports(decrees);
     }
 
     for (const p of this.ministers()) {
@@ -506,9 +570,52 @@ export class World {
           this.capital++;
           return 'You look magnificent. +1 capital';
         });
+      case 'decree': {
+        if (me.role !== 'leader') return '';
+        const title = a.title.trim().slice(0, DECREE_LETTERS).trim().toUpperCase();
+        if (!title) return '';
+        this.draftDecrees.push(title);
+        while (this.draftDecrees.length > MAX_DECREES) this.draftDecrees.shift();
+        return 'Decree signed. It goes to print at the end of the half year';
+      }
+      case 'react': {
+        if (!this.canReact(me)) return '';
+        this.votes[me.id] = a.applaud;
+        const leader = this.leader;
+        if (leader) this.notice(leader, a.applaud ? `${me.name} applauds your decrees.` : `${me.name} grumbles about your decrees.`);
+        return a.applaud ? 'You applaud. Loudly' : 'You grumble. Quietly. Somebody heard';
+      }
+      case 'undecree':
+        if (me.role !== 'leader' || !this.draftDecrees[a.index]) return '';
+        this.draftDecrees.splice(a.index, 1);
+        return 'Decree crossed out';
       default:
         return '';
     }
+  }
+
+  /** Whether a minister may still applaud or grumble at the latest decrees. */
+  canReact(p: PlayerState): boolean {
+    return p.role !== 'leader' && this.votePaper !== null && !(p.id in this.votes);
+  }
+
+  /** Some ministers must carry out one of the decrees just printed: a card from their own desk. */
+  private decreeReports(decrees: string[]): void {
+    for (const p of this.ministers()) {
+      if (p.campWeeks > 0 || this.rnd() >= DECREE_REPORT_CHANCE) continue;
+      const posts = this.postsOf(p);
+      const cards = CARDS.filter((c) => c.only === 'decree' && posts.includes(c.desk as Post));
+      if (!cards.length) continue;
+      const card = cards[Math.floor(this.rnd() * cards.length)];
+      const decree = decrees[Math.floor(this.rnd() * decrees.length)];
+      if (this.addReport(p, card.id, 2, undefined, decree)) this.notice(p, 'The new decrees have reached your ministry.');
+    }
+  }
+
+  /** Puts a new front page on every desk (the newest three are kept). */
+  private print(paper: Omit<News, 'id'>): void {
+    this.papers.push({ id: (this.papers.at(-1)?.id ?? 0) + 1, ...paper });
+    if (this.papers.length > 3) this.papers.shift();
   }
 
   private markRead(me: PlayerState, lineId: string): void {
@@ -577,15 +684,39 @@ export class World {
     return this.coups.find((c) => c.instigator === p.id);
   }
 
-  /** Strength of a coup and the Leader's defence (before the hidden mood bonus). */
-  coupNumbers(coup: Coup): { strength: number; defence: number } {
+  /** A minister's coup power: their ministry's, and the Army's follows the officers' loyalty. */
+  powerOf(p: PlayerState): number {
+    if (p.role === 'leader') return 0;
+    let power = ministryInfo(p.role as Ministry).power;
+    if (this.postsOf(p).includes('army')) power += this.armyLoyaltyBonus();
+    return power;
+  }
+
+  /** -1 under 40% officers' loyalty, +1 at 80% or more. */
+  armyLoyaltyBonus(): number {
+    const loyalty = this.ministries.army.loyalty;
+    return loyalty < 40 ? -1 : loyalty >= 80 ? 1 : 0;
+  }
+
+  /** The hidden bonus the real mood gives a coup: unhappy people help. */
+  moodBonus(): number {
+    const mood = this.ministries.police.realMood;
+    return mood <= 30 ? 2 : mood <= 55 ? 1 : 0;
+  }
+
+  /**
+   * Strength of a coup and the Leader's defence (before the hidden mood bonus). `asSeen`
+   * counts pretenders like joiners, as the plotter believes them.
+   */
+  coupNumbers(coup: Coup, asSeen = false): { strength: number; defence: number } {
     const plotter = this.player(coup.instigator)!;
     const joined = (id: string) => coup.answers[id] === 'join' || coup.answers[id] === 'pretend';
-    let strength = plotter.role === 'leader' ? 0 : ministryInfo(plotter.role as Ministry).power;
+    let strength = this.powerOf(plotter);
     if (this.postsOf(plotter).includes('army')) strength += this.ministries.army.divisions;
     strength += plotter.backing;
     const loyal = this.ministers().filter((m) => m !== plotter && m.campWeeks === 0 && !joined(m.id));
-    for (const m of this.ministers()) if (m !== plotter && coup.answers[m.id] === 'join' && m.campWeeks === 0) strength += ministryInfo(m.role as Ministry).power;
+    const counts = (id: string) => coup.answers[id] === 'join' || (asSeen && coup.answers[id] === 'pretend');
+    for (const m of this.ministers()) if (m !== plotter && counts(m.id) && m.campWeeks === 0) strength += this.powerOf(m);
     return { strength, defence: 4 + loyal.length + Math.round(plotter.suspicion / 20) + (this.oathWeeks > 0 ? 2 : 0) + this.guard };
   }
 
@@ -606,7 +737,17 @@ export class World {
     const coup = this.coups.find((c) => c.id === coupId);
     if (!coup || coup.answers[me.id] !== 'invited') return '';
     const plotter = this.player(coup.instigator)!;
+    const favour = plotter.favours[me.id];
+    if (favour === 'forced' && (answer === 'refuse' || answer === 'report')) return this.refuseFavour(plotter);
     coup.answers[me.id] = answer;
+    // Any answer settles the favour; saying no to someone you owe costs you.
+    delete plotter.favours[me.id];
+    if (favour === 'owes' && (answer === 'refuse' || answer === 'report')) {
+      const paid = Math.min(FAVOUR_PRICE, me.ledger);
+      this.money(me, -paid, `favour repaid to ${plotter.name}`);
+      this.money(plotter, paid, `${me.name} repaid a favour`);
+      this.notice(plotter, `${me.name} owed you and said no: +${paid}`);
+    }
     if (answer === 'join' || answer === 'pretend') {
       if (!coup.lineId) {
         coup.lineId = `g:${coup.id}`;
@@ -628,6 +769,10 @@ export class World {
       return 'The Leader thanks you. +200';
     }
     return 'You are busy that day. Very busy.';
+  }
+
+  private refuseFavour(plotter: PlayerState): string {
+    return `${plotter.name} has your file. You cannot say no`;
   }
 
   private startCountdown(me: PlayerState): string {
@@ -661,11 +806,12 @@ export class World {
     // Whatever happens, the regiments and guards that were won over go back to barracks.
     for (const p of this.players) p.backing = 0;
     this.guard = 0;
-    const mood = Math.floor(this.rnd() * 3);
+    const mood = this.moodBonus();
     const traitor = Object.entries(coup.answers).find(([id, a]) => a === 'pretend' && this.player(id)!.campWeeks === 0);
     const joiners = Object.entries(coup.answers).filter(([, a]) => a === 'join').map(([id]) => this.player(id)!);
     const old = this.leader;
     if (!traitor && strength + mood > defence && old) {
+      this.loot(old, plotter, joiners.filter((j) => j.campWeeks === 0 && j.role !== 'leader'));
       old.role = plotter.role;
       plotter.role = 'leader';
       plotter.tapping = null;
@@ -675,7 +821,8 @@ export class World {
       this.oathWeeks = 0;
       this.ministries.propaganda.election += 40;
       this.lastCoupWeek = this.week;
-      this.news = { id: (this.news?.id ?? 0) + 1, kind: 'coup', headline: `${plotter.name} IS THE NEW GREAT LEADER`, about: plotter.id };
+      this.draftDecrees = [];
+      this.print({ kind: 'coup', headline: `${plotter.name} IS THE NEW GREAT LEADER`, about: plotter.id });
       for (const c of this.coups.filter((x) => x.instigator === plotter.id)) this.dropCoup(c);
       this.notice('all', `Coup! ${plotter.name} is the new Great Leader. ${old.name} now runs ${ministryInfo(old.role as Ministry).name}. Election result: ${this.ministries.propaganda.election}%.`);
       this.secrets.push(`${plotter.name}'s coup succeeded: ${strength + mood} against ${defence}.`);
@@ -688,8 +835,25 @@ export class World {
       this.suspect(t, -20);
     }
     for (const p of [plotter, ...joiners]) this.sendToCamp(p, `The coup failed. ${why}`, 8);
-    this.news = { id: (this.news?.id ?? 0) + 1, kind: 'failed', headline: `PLOT AGAINST ${old?.name ?? 'THE LEADER'} CRUSHED`, about: plotter.id };
+    this.print({ kind: 'failed', headline: `PLOT AGAINST ${old?.name ?? 'THE LEADER'} CRUSHED`, about: plotter.id });
     this.notice('all', `A coup against ${old?.name ?? 'the Leader'} has failed. ${[plotter, ...joiners].map((p) => p.name).join(', ')} leave for the labour camp.`);
+  }
+
+  /** The palace is looted: all the fallen Leader's money at home and 25% of what is abroad. */
+  private loot(old: PlayerState, plotter: PlayerState, joiners: PlayerState[]): void {
+    const lostAbroad = Math.round(old.abroad * LOOT_ABROAD);
+    const total = this.home(old) + lostAbroad;
+    if (total <= 0) return;
+    old.abroad -= lostAbroad;
+    this.money(old, -total, 'the palace is looted');
+    const takers = joiners.length ? joiners : [plotter];
+    const each = Math.floor(total / takers.length);
+    for (const t of takers) {
+      this.money(t, each, 'loot from the palace');
+      this.notice(t, `Your share of the palace: +${each}`);
+    }
+    this.notice(old, `The palace is looted. You lose ${total}.`);
+    this.secrets.push(`The palace of ${old.name} was looted: ${total}.`);
   }
 
   // ------------------------------------------------------------ labour camp
@@ -701,14 +865,13 @@ export class World {
     p.backing = 0;
     const own = this.coupOf(p);
     if (own) this.dropCoup(own);
-    if (p.moneyAbroad) p.campReason = `${reason} Your money abroad is safe.`;
-    else {
-      const taken = Math.round(p.ledger / 3);
+    const taken = Math.round(this.home(p) / 3);
+    if (taken > 0) {
       this.money(p, -taken, 'confiscated');
       const leader = this.leader;
-      if (leader && taken > 0) this.money(leader, taken, `confiscated from ${p.name}`);
-      p.campReason = `${reason} A third of your ledger is confiscated.`;
+      if (leader) this.money(leader, taken, `confiscated from ${p.name}`);
     }
+    p.campReason = `${reason} A third of your money at home is confiscated.${p.abroad > 0 ? ' Your money abroad is safe.' : ''}`;
   }
 
   // ------------------------------------------------------------ what each player sees
@@ -761,7 +924,7 @@ export class World {
     if (own) {
       const answers: Record<string, SeenAnswer> = {};
       for (const [pid, a] of Object.entries(own.answers)) answers[pid] = a === 'invited' ? 'invited' : a === 'join' || a === 'pretend' ? 'joins' : 'refused';
-      coup = { id: own.id, instigator: own.instigator, answers, weeks: own.weeks, ...this.coupNumbers(own) };
+      coup = { id: own.id, instigator: own.instigator, answers, weeks: own.weeks, ...this.coupNumbers(own, true) };
     }
 
     return {
@@ -776,7 +939,7 @@ export class World {
         ...(leader || p.id === id ? { suspicion: p.suspicion } : {}),
       })),
       ledger: me.ledger,
-      moneyAbroad: me.moneyAbroad,
+      abroad: me.abroad,
       traces: me.traces,
       suspicion: me.suspicion,
       campWeeks: me.campWeeks,
@@ -785,6 +948,7 @@ export class World {
       log: me.log.slice(0, 20),
       reports: me.reports.map((r) => this.reportView(me, r)),
       backing: me.backing,
+      ...(leader ? {} : { canReact: this.canReact(me) }),
       favours: me.favours,
       files: [...me.files],
       tapping: me.tapping,
@@ -794,15 +958,18 @@ export class World {
         tanks: this.ministries.army.divisions >= 2 || (this.lastCoupWeek >= 0 && this.week - this.lastCoupWeek < 8),
       },
       lastCoupWeek: this.lastCoupWeek,
-      news: this.news,
+      papers: [...this.papers],
       official: { ...this.ministries.propaganda },
       ministries,
       sees,
-      ...(leader ? { capital: this.capital, guard: this.guard, oathWeeks: this.oathWeeks, orderCosts: Object.fromEntries(ORDERS.map((o) => [o.name, this.orderCost(o)])) } : {}),
+      ...(leader ? { capital: this.capital, guard: this.guard, oathWeeks: this.oathWeeks, draftDecrees: [...this.draftDecrees], orderCosts: Object.fromEntries(ORDERS.map((o) => [o.name, this.orderCost(o)])) } : {}),
       lines,
       waits: this.waitsFor(me),
       coup,
-      invitations: this.coups.filter((c) => c.answers[id] === 'invited').map((c) => ({ coupId: c.id, from: c.instigator, weeks: c.weeks })),
+      invitations: this.coups.filter((c) => c.answers[id] === 'invited').map((c) => {
+        const favour = this.player(c.instigator)?.favours[id];
+        return { coupId: c.id, from: c.instigator, weeks: c.weeks, ...(favour ? { favour } : {}) };
+      }),
       inCoups: this.coups
         .filter((c) => c.answers[id] === 'join' || c.answers[id] === 'pretend')
         .map((c) => ({ coupId: c.id, instigator: c.instigator, weeks: c.weeks, pretending: c.answers[id] === 'pretend' })),
@@ -811,6 +978,7 @@ export class World {
           .map((p) => ({ id: p.id, name: p.name, ledger: p.ledger, weeksAsLeader: p.weeksAsLeader, score: p.ledger + p.weeksAsLeader * SCORE_PER_WEEK_AS_LEADER }))
           .sort((a, b) => b.score - a.score),
         secrets: this.secrets,
+        decreeLog: this.decreeLog,
       } : {}),
     };
   }

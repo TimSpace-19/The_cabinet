@@ -62,6 +62,8 @@ export interface Invitation {
   coupId: string;
   from: string;
   weeks: number | null;
+  /** You owe the plotter (refusing pays them back) or they blackmail you (you cannot refuse). */
+  favour?: 'owes' | 'forced';
 }
 
 export interface OtherPlayer {
@@ -85,10 +87,14 @@ export interface MinistryStats {
 
 export interface News {
   id: number;
-  kind: 'coup' | 'failed';
+  kind: 'coup' | 'failed' | 'decrees';
   headline: string;
-  /** The player the story is about: the new Leader, or the failed plotter. */
+  /** The player the story is about: the new Leader, the failed plotter, or the Leader who decreed. */
   about: string;
+  /** Decrees paper only: the decree titles printed (empty: the Leader had nothing to add). */
+  decrees?: string[];
+  /** Decrees paper only: how the ministers took the previous decrees (if anyone reacted). */
+  applause?: { applaud: number; grumble: number };
 }
 
 export interface FinalScore {
@@ -109,7 +115,8 @@ export interface PlayerView {
   players: OtherPlayer[];
 
   ledger: number;
-  moneyAbroad: boolean;
+  /** The part of the ledger kept abroad. */
+  abroad: number;
   traces: number;
   suspicion: number;
   campWeeks: number;
@@ -126,14 +133,17 @@ export interface PlayerView {
   square: { queue: boolean; parade: boolean; tanks: boolean };
   /** The week the last successful coup happened (-1: none yet). */
   lastCoupWeek: number;
-  /** The latest front page: every player sees it once, as a newspaper on the desk. */
-  news: News | null;
+  /** The latest front pages (oldest first, at most 3): every player sees each once on the desk. */
+  papers: News[];
   /** The figures everyone is told. */
   official: MinistryStats['propaganda'];
   /** The real figures of your own posts (and most of them for the Leader). */
   ministries: Partial<MinistryStats>;
   /** Posts whose classified numbers you may see. */
   sees: Post[];
+
+  /** Ministers only: whether you may still applaud or grumble at the latest decrees. */
+  canReact?: boolean;
 
   /** Coup strength your stamps have won you (-2..+2). */
   backing: number;
@@ -144,6 +154,8 @@ export interface PlayerView {
   guard?: number;
   orderCosts?: Record<string, number>;
   oathWeeks?: number;
+  /** This half year's decrees, waiting to be printed. */
+  draftDecrees?: string[];
 
   lines: LineView[];
   /** Actions you must wait for, by key ('manage:army:2', 'deal:0', 'mirror'): weeks left. */
@@ -156,6 +168,8 @@ export interface PlayerView {
   scores?: FinalScore[];
   /** The secrets, revealed when the era ends. */
   secrets?: string[];
+  /** Every decree printed this era, revealed when it ends. */
+  decreeLog?: { leader: string; title: string; week: number }[];
 }
 
 /** Everything a player can ask the server to do. */
@@ -171,4 +185,7 @@ export type GameAction =
   | { t: 'countdown' }
   | { t: 'callOff' }
   | { t: 'mirror' }
+  | { t: 'decree'; title: string }
+  | { t: 'undecree'; index: number }
+  | { t: 'react'; applaud: boolean }
   | { t: 'pause'; on: boolean };

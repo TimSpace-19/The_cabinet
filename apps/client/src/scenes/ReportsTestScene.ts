@@ -19,6 +19,7 @@ const GROUPS: { name: string; cards: ReportCard[] }[] = [
     cards: CARDS.filter((c) => c.desk === d && (!c.only || c.only === 'drawn')),
   })),
   { name: 'FOLLOW-UPS AND SENT', cards: CARDS.filter((c) => c.only === 'followup' || c.only === 'sent') },
+  { name: 'DECREES', cards: CARDS.filter((c) => c.only === 'decree') },
 ];
 
 export class ReportsTestScene extends Phaser.Scene {

@@ -35,8 +35,8 @@ export function briefingFor(role: Role): Briefing {
         ['YOUR EYES', "You see every minister's suspicion. Rumours of 'parties' reach your telephone. Some ministers will report plots to you; reward them."],
       ],
       right: [
-        ['BEWARE', 'Repeating an order soon costs double: the paranoia tax. A coup needs ministers who say yes; a loyalty oath adds to your defence for a while.'],
-        ['YOUR DESK', 'DECREE BOOK and MEDALS: for show. MIRROR: admire yourself, once a month, for +1 capital. The rest works like any minister\'s desk.'],
+        ['BEWARE', 'A successful coup loots the palace: all your money at home and a quarter of what is abroad. Repeating an order soon costs double. A loyalty oath adds to your defence for a while.'],
+        ['YOUR DESK', 'DECREE BOOK: write up to 3 decrees every half year; THE DAILY TRUTH prints them for everyone. MEDALS: for show. MIRROR: admire yourself, once a month, for +1 capital. The rest works like any minister\'s desk.'],
       ],
     };
   }
@@ -49,7 +49,7 @@ export function briefingFor(role: Role): Briefing {
     title: `TO THE ${info.title.toUpperCase()}`,
     left: [
       ['YOUR GOAL', `Get rich, or take the throne. Score: your secret ledger + ${SCORE_PER_WEEK_AS_LEADER} for each week you rule.`],
-      ['HOW TO RULE', `Plot a coup in the DRAWER: invite ministers, start the 6-week countdown. You bring ${info.brings} (+${info.power}). Anyone may pretend to join, or report you.`],
+      ['HOW TO RULE', `Plot a coup in the DRAWER: invite ministers, start the 6-week countdown. You bring ${info.brings} (+${info.power}). If it works, those who joined share the Leader's money. Anyone may pretend to join, or report you.`],
       ['DANGERS', 'Shady deals leave TRACES: with 4+ an audit sends you to the labour camp and takes a third of your money. At 85% SUSPICION you are purged.'],
     ],
     right: [

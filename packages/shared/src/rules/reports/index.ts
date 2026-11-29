@@ -1,5 +1,6 @@
 import type { Post } from '../../posts';
 import { ARMY } from './army';
+import { DECREE_CARDS } from './decree';
 import { EXTRA } from './extra';
 import { LEADER } from './leader';
 import { POLICE } from './police';
@@ -13,7 +14,7 @@ export { checkCards, PLACEHOLDERS } from './check';
 export * from './text';
 
 /** Every report card: the five desks, the shared deck, and the follow-ups and sent cards. */
-export const CARDS: ReportCard[] = [...ARMY, ...POLICE, ...TREASURY, ...PROPAGANDA, ...LEADER, ...SHARED, ...EXTRA];
+export const CARDS: ReportCard[] = [...ARMY, ...POLICE, ...TREASURY, ...PROPAGANDA, ...LEADER, ...SHARED, ...EXTRA, ...DECREE_CARDS];
 
 const BY_ID = new Map(CARDS.map((c) => [c.id, c]));
 

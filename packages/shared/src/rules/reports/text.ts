@@ -10,6 +10,8 @@ export interface TextContext {
   leader?: { id: string; name: string };
   /** Who holds each post now (merged ministries hold both of theirs). */
   holders: Partial<Record<Post, { id: string; name: string }>>;
+  /** The decree a decree card is about. */
+  decree?: string;
   /** The name of the player who sent this card, for sent cards. */
   sender?: string;
   /** Posts whose numbers the reader may see. */
@@ -35,6 +37,7 @@ export function fillText(text: string, ctx: TextContext): string {
   return text.replace(/\{(\w+)\}/g, (all, name: string) => {
     if (name === 'nation') return ctx.nation;
     if (name === 'sender') return ctx.sender ?? 'someone';
+    if (name === 'decree') return ctx.decree ?? 'the latest decree';
     if (name === 'leader') return !ctx.leader ? 'the Great Leader' : ctx.leader.id === ctx.reader ? 'you' : ctx.leader.name;
     if (name in POSTS) {
       const holder = ctx.holders[name as Post];

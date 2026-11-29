@@ -45,13 +45,13 @@ export interface ReportCard {
   from: string;
   /** Weeks until it expires and `otherwise` happens. */
   due: number;
-  /** May use {nation} {leader} {army} {police} {treasury} {propaganda} {sender}. */
+  /** May use {nation} {leader} {army} {police} {treasury} {propaganda} {sender}; decree cards {decree}. */
   body: string;
   /** Pencilled in the margin. */
   note?: string;
   choices: StampChoice[];
   /** The choice applied when the report expires. */
   otherwise: number;
-  /** Cards that only arrive as follow-ups or from another desk never enter a deck. */
-  only?: 'drawn' | 'followup' | 'sent';
+  /** Cards that only arrive as follow-ups, from another desk or after a decree never enter a deck. */
+  only?: 'drawn' | 'followup' | 'sent' | 'decree';
 }

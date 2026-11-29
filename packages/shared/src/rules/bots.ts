@@ -35,6 +35,9 @@ export function botsAct(w: World, rnd: () => number = Math.random): void {
       w.act(bot.id, { t: 'answer', coupId: c.id, answer });
     }
 
+    // The latest decrees: mostly applause, some grumbling.
+    if (w.canReact(bot) && chance(0.3)) w.act(bot.id, { t: 'react', applaud: chance(0.75) });
+
     if (bot.role === 'leader') {
       // The bot Leader distrusts the most suspicious minister.
       const worst = [...others].sort((a, b) => b.suspicion - a.suspicion)[0];

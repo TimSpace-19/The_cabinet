@@ -6,6 +6,7 @@ import { FontTestScene } from './scenes/FontTestScene';
 import { PortraitTestScene } from './scenes/PortraitTestScene';
 import { LivingTestScene } from './scenes/LivingTestScene';
 import { ReportsTestScene } from './scenes/ReportsTestScene';
+import { DecreesTestScene } from './scenes/DecreesTestScene';
 import { loadFonts } from './ui/fonts';
 import { game as cabinet } from './game/game';
 
@@ -31,8 +32,8 @@ async function start(): Promise<void> {
     roundPixels: true,
     scale: { mode: Phaser.Scale.NONE, zoom: fitZoom() },
     // The lobby comes first. ?desk opens the single-player desk; ?fonts, ?portraits
-    // ?living and ?reports open test screens.
-    scene: params.has('fonts') ? [FontTestScene] : params.has('portraits') ? [PortraitTestScene] : params.has('living') ? [LivingTestScene, DeskScene] : params.has('reports') ? [ReportsTestScene, DeskScene] : params.has('desk') ? [DeskScene] : [LobbyScene, DeskScene],
+    // ?living, ?reports and ?decrees open test screens.
+    scene: params.has('fonts') ? [FontTestScene] : params.has('portraits') ? [PortraitTestScene] : params.has('living') ? [LivingTestScene, DeskScene] : params.has('reports') ? [ReportsTestScene, DeskScene] : params.has('decrees') ? [DecreesTestScene, DeskScene] : params.has('desk') ? [DeskScene] : [LobbyScene, DeskScene],
   });
   window.addEventListener('resize', () => game.scale.setZoom(fitZoom()));
   // Development only: the browser console can inspect the engine (game) and the rules (cabinet).

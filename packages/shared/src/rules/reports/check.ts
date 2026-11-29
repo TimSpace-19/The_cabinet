@@ -2,7 +2,7 @@ import { STAMP_LINE, lineWidth, stampLines } from './text';
 import type { Effect, NationKey, ReportCard } from './types';
 
 /** Placeholders a card may use. */
-export const PLACEHOLDERS = ['nation', 'leader', 'army', 'police', 'treasury', 'propaganda', 'sender'] as const;
+export const PLACEHOLDERS = ['nation', 'leader', 'army', 'police', 'treasury', 'propaganda', 'sender', 'decree'] as const;
 
 /** Biggest size of each effect (absolute), from the design: reports never decide the game. */
 const LIMITS = { money: [40, 150], share: [40, 150], suspicion: [2, 8], traces: [1, 1], backing: [1, 1], guard: [1, 1] } as const;
@@ -12,7 +12,10 @@ const MAX_BODY = 200, MAX_NOTE = 90, MAX_LABEL = 20, MAX_LABEL_WORDS = 4;
 /** A placeholder counts as this many letters when measuring text. */
 const PLACEHOLDER_LENGTH = 12;
 
-const measured = (s: string) => s.replace(/\{\w+\}/g, 'x'.repeat(PLACEHOLDER_LENGTH)).length;
+/** A decree title can be 40 letters (DECREE_LETTERS). */
+const DECREE_LENGTH = 40;
+
+const measured = (s: string) => s.replace(/\{decree\}/g, 'x'.repeat(DECREE_LENGTH)).replace(/\{\w+\}/g, 'x'.repeat(PLACEHOLDER_LENGTH)).length;
 
 /** Everything wrong with a set of cards, one message per problem (empty when all is well). */
 export function checkCards(cards: ReportCard[]): string[] {
@@ -35,6 +38,8 @@ export function checkCards(cards: ReportCard[]): string[] {
       }
     }
     if (c.body.includes('{sender}') && c.only !== 'sent') at('{sender} only works on sent cards');
+    if ([c.body, c.note ?? '', c.from].some((t) => t.includes('{decree}')) !== (c.only === 'decree')) at('{decree} belongs on decree cards, and decree cards need it');
+    if (c.only === 'decree' && (c.desk === 'leader' || c.desk === 'shared')) at('decree cards go to a ministry desk');
     for (const ch of c.choices) {
       if (ch.label.length > MAX_LABEL || ch.label.split(' ').length > MAX_LABEL_WORDS) at(`label "${ch.label}" is too long`);
       if (stampLines(ch.label).some((l) => lineWidth(l) > STAMP_LINE)) at(`label "${ch.label}" is too wide for its tag`);

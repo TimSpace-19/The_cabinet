@@ -64,12 +64,13 @@ export const MANAGEMENT: { [P in Post]: Management<P> } = {
         },
       },
       {
-        name: 'Rehearse the parade', effect: 'Suspicion -6 · parade readiness +20', shady: false,
+        name: 'Rehearse the parade', effect: 'Suspicion -6 (less if repeated) · parade +20', shady: false,
         run: (w, me) => {
           w.ministries.army.parade = Math.min(100, w.ministries.army.parade + 20);
           if (w.ministries.army.divisions > 1) w.ministries.army.divisions--;
-          w.suspect(me, -6);
-          return 'The Leader watches from the balcony, pleased. One division goes home';
+          const calm = w.fading(me, 'calm:parade', 6);
+          w.suspect(me, -calm);
+          return `The Leader watches from the balcony${calm ? `, pleased. Suspicion -${calm}` : ', bored'}. One division goes home`;
         },
       },
     ],
@@ -144,21 +145,23 @@ export const MANAGEMENT: { [P in Post]: Management<P> } = {
         },
       },
       {
-        name: 'Fund a new palace wing', wait: 2, effect: 'Budget -1,500 · suspicion -10', shady: false,
+        name: 'Fund a new palace wing', wait: 2, effect: 'Budget -1,500 · suspicion -10 (less if repeated)', shady: false,
         run: (w, me) => {
           if (w.ministries.treasury.budget < 1500) return w.refuse('The budget is too thin. Print some money');
           w.ministries.treasury.budget -= 1500;
-          w.suspect(me, -10);
-          return 'The Leader loves the new golden toilet';
+          const calm = w.fading(me, 'calm:wing', 10);
+          w.suspect(me, -calm);
+          return calm ? `The Leader loves the new golden toilet. Suspicion -${calm}` : 'Another golden toilet. The Leader yawns';
         },
       },
       {
-        name: 'Cook the books', effect: '-50 from your ledger · traces -2', shady: true,
+        name: 'Cook the books', effect: '-50 · traces -2 (less if repeated)', shady: true,
         run: (w, me) => {
           if (me.ledger < 50) return w.refuse(thin);
           w.money(me, -50, "accountant's fee");
-          w.trace(me, -2);
-          return 'The numbers now add up. Somehow';
+          const clean = w.fading(me, 'clean:books', 2);
+          w.trace(me, -clean);
+          return clean ? `The numbers now add up. Somehow. Traces -${clean}` : 'The accountant shrugs. The books are already cooked';
         },
       },
     ],
@@ -188,12 +191,13 @@ export const MANAGEMENT: { [P in Post]: Management<P> } = {
         },
       },
       {
-        name: 'Raise the election result', wait: 2, effect: 'Suspicion -8', shady: false,
+        name: 'Raise the election result', wait: 2, effect: 'Suspicion -8 (less if repeated)', shady: false,
         run: (w, me) => {
           const m = w.ministries.propaganda;
           m.election += 30 + Math.floor(Math.random() * 60);
-          w.suspect(me, -8);
-          return `The Leader won with ${m.election}%. No explanation needed`;
+          const calm = w.fading(me, 'calm:election', 8);
+          w.suspect(me, -calm);
+          return `The Leader won with ${m.election}%. No explanation needed${calm ? `. Suspicion -${calm}` : '. Nobody is impressed any more'}`;
         },
       },
       {
@@ -258,21 +262,24 @@ export const DIRTY_DEALS: Action[] = [
     },
   },
   {
-    name: 'Hide your traces', wait: 2, effect: '-100 · traces -2', shady: false,
+    name: 'Hide your traces', wait: 2, effect: '-100 · traces -2 (less if repeated)', shady: false,
     run: (w, me) => {
       if (me.ledger < 100) return w.refuse(thin);
       w.money(me, -100, 'shredder rental');
-      w.trace(me, -2);
-      return 'The shredder works overtime';
+      const clean = w.fading(me, 'clean:shred', 2);
+      w.trace(me, -clean);
+      return clean ? `The shredder works overtime. Traces -${clean}` : "The shredder is jammed with last week's papers";
     },
   },
   {
-    name: 'Move money abroad', effect: '-10% fee · safe even if you are purged', shady: false,
+    name: 'Move money abroad', effect: 'Moves your money at home · -10% fee · safe from the camp', shady: false,
     run: (w, me) => {
-      if (me.moneyAbroad) return w.refuse('Your money is already abroad');
-      w.money(me, -Math.round(me.ledger * 0.1), 'transfer fee');
-      me.moneyAbroad = true;
-      return 'Your money now lives in a quiet mountain bank';
+      const home = w.home(me);
+      if (home <= 0) return w.refuse('No money at home to move');
+      const fee = Math.round(home * 0.1);
+      w.money(me, -fee, 'transfer fee');
+      me.abroad = me.ledger;
+      return `${home - fee} now live in a quiet mountain bank`;
     },
   },
 ];

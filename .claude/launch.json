@@ -4,14 +4,37 @@
     {
       "name": "client",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@cabinet/client", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@cabinet/client",
+        "dev"
+      ],
       "port": 5173
     },
     {
       "name": "server",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@cabinet/server", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@cabinet/server",
+        "dev"
+      ],
       "port": 2567
+    },
+    {
+      "name": "client-5174",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@cabinet/client",
+        "exec",
+        "vite",
+        "--port",
+        "5174",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "port": 5174
     }
   ]
 }

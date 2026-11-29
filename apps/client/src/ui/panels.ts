@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DIRTY_DEALS, MANAGEMENT, ORDERS, SCORE_PER_WEEK_AS_LEADER, ministryInfo, type Action, type Ministry, type OtherPlayer, type Post } from '@cabinet/shared';
+import { DECREE_LETTERS, DIRTY_DEALS, MANAGEMENT, MAX_DECREES, ORDERS, DECREE_WEEKS, SCORE_PER_WEEK_AS_LEADER, ministryInfo, type Action, type Ministry, type OtherPlayer, type Post } from '@cabinet/shared';
 import { shortDateLabel } from '../game/calendar';
 import { briefingFor } from '../game/briefing';
 import type { Game } from '../game/game';
@@ -46,6 +46,20 @@ function actionRow(s: Sheet, g: Game, y: number, a: Action, key: string, run: (t
 
 // ---------------------------------------------------------------- telephone
 
+/**
+ * Phaser hands a scene every key event queued since the last frame, again on each new key,
+ * until the frame ends: two keys within one frame would type the first twice. This lets
+ * each key event through once.
+ */
+function onceEach(): (e: KeyboardEvent) => boolean {
+  const seen = new WeakSet<KeyboardEvent>();
+  return (e) => {
+    if (seen.has(e)) return false;
+    seen.add(e);
+    return true;
+  };
+}
+
 export function phonePanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet {
   let lineId = g.view.lines.find((l) => l.unread > 0)?.id ?? 'cabinet';
   let typed = '';
@@ -55,7 +69,9 @@ export function phonePanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
   let inputText: { setText(t: string): unknown } | null = null;
   let shownTyped = '';
 
+  const fresh = onceEach();
   const onKey = (e: KeyboardEvent) => {
+    if (!fresh(e)) return;
     const line = g.view.lines.find((l) => l.id === lineId);
     if (!line || line.readOnly || g.view.invitations.length) return;
     if (e.key === 'Enter') {
@@ -102,15 +118,19 @@ export function phonePanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
     const inv = v.invitations[0];
     if (inv) {
       s.text(x + 8, top + 8, 'AN INVITATION', { role: 'heading', c: 'red' });
-      s.text(x + 8, top + 28, `${g.name(inv.from)} invites you to a birthday party. Everyone knows what kind of party.`, { wrap: w - 16 });
+      const from = g.name(inv.from);
+      const bound = inv.favour === 'forced' ? ` ${from} has your file: you cannot say no.` : inv.favour === 'owes' ? ` You owe ${from}: saying no costs you 150.` : '';
+      s.text(x + 8, top + 28, `${from} invites you to a birthday party. Everyone knows what kind of party.${bound}`, { wrap: w - 16, c: bound ? 'plum' : 'ink' });
+      const no = inv.favour === 'owes' ? ' -150 to ' + from + '.' : '';
       const answers = [
-        ['JOIN', 'You bring your ministry to the coup.', 'join'],
-        ['REFUSE', 'You are busy that day.', 'refuse'],
+        ['JOIN', 'Bring your ministry. Win: share the loot.', 'join'],
+        ['REFUSE', `You are busy that day.${no}`, 'refuse'],
         ['PRETEND', 'Say yes. Do not come. The coup fails.', 'pretend'],
-        ['REPORT', 'Tell the Leader now. +200.', 'report'],
+        ['REPORT', `Tell the Leader now. +200.${no}`, 'report'],
       ] as const;
       answers.forEach(([title, sub, answer], i) => {
-        s.button(x + 8, top + 72 + i * 36, w - 16, 32, title, () => g.act({ t: 'answer', coupId: inv.coupId, answer }), { sub, shady: answer === 'pretend' || answer === 'report' });
+        const disabled = inv.favour === 'forced' && (answer === 'refuse' || answer === 'report');
+        s.button(x + 8, top + 72 + i * 36, w - 16, 32, title, () => g.act({ t: 'answer', coupId: inv.coupId, answer }), { sub, shady: answer === 'pretend' || answer === 'report', disabled });
       });
       return;
     }
@@ -232,7 +252,7 @@ function coupPage(s: Sheet, g: Game, y: number): void {
 
 function dealsPage(s: Sheet, g: Game, y: number): void {
   const v = g.view;
-  s.text(12, y, `LEDGER ${n(v.ledger)}${v.moneyAbroad ? ' (ABROAD)' : ''}`);
+  s.text(12, y, `LEDGER ${n(v.ledger)}${v.abroad ? ` (${n(v.abroad)} ABROAD)` : ''}`);
   s.text(s.w / 2, y, `TRACES ${v.traces} / 10`, { c: v.traces >= 4 ? 'red' : 'ink', align: 'center' });
   if (!g.isLeader) s.text(s.w - 12, y, `SUSPICION ${v.suspicion}%`, { c: v.suspicion >= 60 ? 'red' : 'ink', align: 'right' });
   y += 18;
@@ -245,7 +265,7 @@ function dealsPage(s: Sheet, g: Game, y: number): void {
 
 function ledgerPage(s: Sheet, g: Game, y: number): void {
   const v = g.view;
-  s.text(12, y + 2, 'SECRET LEDGER · FOREIGN ACCOUNT', { c: 'iron' });
+  s.text(12, y + 2, 'SECRET LEDGER', { c: 'iron' });
   s.text(s.w - 12, y + 2, n(v.ledger), { role: 'heading', align: 'right' });
   if (v.weeksAsLeader > 0) s.text(s.w - 120, y + 2, `SCORE ${n(v.ledger + v.weeksAsLeader * SCORE_PER_WEEK_AS_LEADER)}`, { c: 'steel', align: 'right' });
   y += 22;
@@ -258,7 +278,7 @@ function ledgerPage(s: Sheet, g: Game, y: number): void {
     s.text(s.w - 12, y, `${e.amount > 0 ? '+' : ''}${n(e.amount)}`, { c: e.amount < 0 ? 'red' : 'ink', align: 'right' });
     y += 14;
   }
-  if (v.moneyAbroad) s.text(12, s.h - 22, 'Your money lives abroad: safe from confiscation.', { c: 'steel' });
+  if (v.abroad) s.text(12, s.h - 22, `${n(v.abroad)} live abroad: safe from the camp. The rest is at home.`, { c: 'steel' });
 }
 
 // ---------------------------------------------------------------- wall chart: state of the nation
@@ -306,7 +326,7 @@ export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
     const right = col(308, 280);
     right.head('YOU');
     right.row('Your post', leader ? 'Great Leader' : ministryInfo(g.myMinistry).name);
-    right.row('Secret ledger', n(v.ledger) + (v.moneyAbroad ? ' · safe abroad' : ''));
+    right.row('Secret ledger', n(v.ledger) + (v.abroad ? ` · ${n(v.abroad)} abroad` : ''));
     right.row('Score so far', `${n(v.ledger + v.weeksAsLeader * SCORE_PER_WEEK_AS_LEADER)} · ruled ${v.weeksAsLeader} wk`);
     if (leader) {
       right.row('Days in power', String(v.weeksAsLeader * 7));
@@ -392,6 +412,70 @@ export function capitalPanel(scene: Phaser.Scene, g: Game, onClose: Close): Shee
       y += 40;
     }
   }, onClose, true);
+}
+
+// ---------------------------------------------------------------- decree book
+
+/**
+ * The golden decree book: the Leader writes decree titles, and every half year THE DAILY TRUTH
+ * prints them for everyone. Decrees are only words; they change no rule.
+ */
+export function decreePanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet {
+  let typed = '';
+  let cursorOn = true;
+  let inputText: { setText(t: string): unknown } | null = null;
+
+  const sign = () => {
+    if (typed.trim()) g.act({ t: 'decree', title: typed.trim() });
+    typed = '';
+    sheet.render();
+  };
+  const fresh = onceEach();
+  const onKey = (e: KeyboardEvent) => {
+    if (!fresh(e)) return;
+    if (e.key === 'Enter') return sign();
+    if (e.key === 'Backspace') typed = typed.slice(0, -1);
+    else if (e.key.length === 1 && typed.length < DECREE_LETTERS) typed += e.key.toUpperCase();
+    else return;
+    sheet.render();
+  };
+  const blink = scene.time.addEvent({ delay: 450, loop: true, callback: () => {
+    cursorOn = !cursorOn;
+    inputText?.setText(typed + (cursorOn ? '_' : ''));
+  } });
+
+  const sheet = new Sheet(scene, 480, 250, (s) => {
+    const v = g.view;
+    inputText = null;
+    const weeks = DECREE_WEEKS - (v.week % DECREE_WEEKS);
+    s.text(12, 9, 'THE BOOK OF DECREES', { role: 'heading' });
+    s.text(s.w - 34, 9, `TO PRINT IN ${weeks} WEEK${weeks === 1 ? '' : 'S'}`, { c: 'red', align: 'right' });
+    s.rule(26);
+    s.text(12, 34, `Write what the nation must do. THE DAILY TRUTH prints it every half year. ${MAX_DECREES} per half year: the oldest makes room.`, { c: 'iron', wrap: s.w - 24 });
+
+    const draft = v.draftDecrees ?? [];
+    let y = 74;
+    if (!draft.length) s.text(18, y + 8, 'No decrees yet. The nation waits.', { c: 'stone' });
+    draft.forEach((d, i) => {
+      s.box(12, y, s.w - 24, 28, 'paper', 'ink');
+      s.text(20, y + 8, `${i + 1}. ${d}`);
+      s.button(s.w - 108, y + 4, 88, 20, 'CROSS OUT', () => g.act({ t: 'undecree', index: i }), { align: 'center', shady: true });
+      y += 32;
+    });
+
+    // The pen: type, then Enter or SIGN.
+    const iy = s.h - 40;
+    s.box(12, iy, s.w - 110, 26, 'paper', 'ink');
+    inputText = s.text(18, iy + 8, typed + (cursorOn ? '_' : ''));
+    s.text(s.w - 104, iy - 14, `${typed.length}/${DECREE_LETTERS} LETTERS · ENTER OR SIGN`, { c: 'stone', align: 'right' });
+    s.button(s.w - 92, iy, 80, 26, 'SIGN', sign, { align: 'center', disabled: !typed.trim() });
+  }, () => {
+    scene.input.keyboard?.off('keydown', onKey);
+    blink.remove();
+    onClose();
+  });
+  scene.input.keyboard?.on('keydown', onKey);
+  return sheet;
 }
 
 // ---------------------------------------------------------------- sealed orders (the briefing)

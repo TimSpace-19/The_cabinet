@@ -188,8 +188,61 @@ cards between players (no waiting for the sender); effects small; Leader and sha
 never use suspicion or coup support (they do nothing for the Leader); Police cards never
 name the Army and Propaganda cards never name the Treasury (merged desks with 3-4 players).
 
-Next: E, working decrees (the user wants it after C). Then milestone 7, playtest with
-friends. Ask before starting.
+## Decrees (E, 29 Nov, done; branch `decrees`, not committed yet)
+
+Design: `docs/superpowers/specs/2026-11-29-decrees-design.md`; plan:
+`docs/superpowers/plans/2026-11-29-decrees.md`. Decrees are **text only, for fun** (no rule effect).
+- The golden decree book opens THE BOOK OF DECREES (`decreePanel` in `src/ui/panels.ts`): the
+  Leader types a title (capitals, 40 letters), Enter or SIGN; up to 3 per half year, a fourth
+  pushes the oldest off; CROSS OUT removes one.
+- Every 26 weeks, half a year (`DECREE_WEEKS`), the world prints THE DAILY TRUTH for everyone
+  (look **B, columns**, chosen on the `?decrees` test screen): red band "BY ORDER OF THE GREAT
+  LEADER <NAME>", one column per decree. No decrees: "THE GREAT LEADER HAS NOTHING TO ADD. ALL
+  IS WELL." A coup throws away unprinted decrees. The results screen lists DECREES OF THE ERA.
+- The view's single `news` became `papers` (last 3): a coup paper and the decrees paper in
+  the same week both arrive, coup first. A coup paper interrupts at once; the decrees paper
+  waits until no panel is open. It rustles (paper sound) and stays 12 s.
+- Fixed in passing: Phaser re-delivers earlier keys when several arrive within one frame
+  (fast typing, a stutter, or a hidden tab), which typed letters twice in the phone too;
+  `onceEach()` in `panels.ts` lets each key event through once.
+- Tests: `packages/shared/test/decrees.test.ts` (12). `.claude/launch.json` has an extra entry
+  `client-5174` for when another session's dev server holds port 5173.
+- The user first chose every quarter, then **every half year** once it was clear a quarter is
+  only about 65 s of real time (a week is 5 s): now about 2 min 10 s, 12 papers in a 6-year era.
+
+Small additions (29 Nov, same branch):
+- The decree book on the Leader's desk shows their newest decree (waiting, or last printed);
+  a long one ends in "...".
+- Ministers stamp APPLAUD or GRUMBLE under the newest decrees paper (once per paper; the
+  Leader gets a notice naming who). The next paper prints "APPLAUSE n · GRUMBLES n" in red at
+  the foot. No rule effect. Test players react too.
+- Decree reports: when a paper prints real decrees, each minister has a 40% chance of a card
+  about carrying one out (`reports/decree.ts`, 2 per ministry, `only: 'decree'`, placeholder
+  `{decree}`). The user read and approved the 8 cards (29 Nov). `?reports` has a DECREES group.
+- `?decrees` test screen keys are now Q E R (1-3 decrees), N (none), W (long titles).
+
+## Coup stakes (second review, 29 Nov, done; not committed yet)
+
+Spec: `docs/superpowers/specs/2026-11-29-coup-stakes-design.md`. The second overall review
+found that joining a coup paid nothing, many numbers changed no rule and calming down was a
+free routine. The user chose:
+- **Loot the palace:** a successful coup takes all the old Leader's money at home and 25% of
+  what is abroad; the real joiners split it, or the new Leader takes it all if nobody joined.
+- **Money abroad is an amount** (`abroad` in the view): moving protects what is at home now
+  (10% fee each time); later earnings are at home again. The camp takes a third of home money.
+- **Pretenders stay hidden:** the coup bar counts them like joiners. One pretender still ruins
+  a coup (kept on purpose: choose your friends well).
+- **Numbers matter:** real mood sets the hidden coup bonus (+2 at 30% or less, +1 up to 55%);
+  army loyalty gives the Army -1 (under 40%) or +1 (80%+); inflation 15%+ lowers real mood by 2
+  every 4 weeks; blackmailed ministers can only JOIN or PRETEND; refusing or reporting someone
+  you owe pays them 150. Any answer settles the favour.
+- **Calm-down buttons fade:** parade, election, palace wing, cook the books, hide traces halve
+  for each use within 12 weeks (6, 3, 2, 1, 0).
+- Tests: `packages/shared/test/stakes.test.ts` (9).
+- Kept for later: the **medal mechanic** (the Leader rewards ministers from the medal board).
+  Not chosen: Leader buttons to raise or lower suspicion directly.
+
+Next: milestone 7, playtest with friends. Ask before starting.
 
 Agreed with the user (29 Nov):
 - Window: dawn, day, dusk and night, **one full day per game month** (about 22 s); seasons

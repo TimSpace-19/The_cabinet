@@ -8,7 +8,7 @@ import { LEADER_THEME, MINISTER_THEME, type Post, type Theme } from '../art/obje
 import { shortDateLabel } from '../game/calendar';
 import { game, type Role } from '../game/game';
 import type { PixelText } from '../ui/pixelText';
-import { briefingPanel, capitalPanel, drawerPanel, managementPanel, phonePanel, statsPanel } from '../ui/panels';
+import { briefingPanel, capitalPanel, decreePanel, drawerPanel, managementPanel, phonePanel, statsPanel } from '../ui/panels';
 import { ReportView } from '../ui/ReportView';
 import { LivingDesk } from './living';
 import { seenNews, showNewspaper } from '../ui/newspaper';
@@ -63,12 +63,14 @@ export class DeskScene extends Phaser.Scene {
   private toastBox!: Phaser.GameObjects.Container;
   private toastTimer?: Phaser.Time.TimerEvent;
   private overlay: Overlay | null = null;
+  /** The newspaper on the desk right now. */
+  private paper?: Phaser.GameObjects.Container;
   private camp?: Phaser.GameObjects.Container;
   private holiday?: Phaser.GameObjects.Container;
   private results?: Phaser.GameObjects.Container;
   private overlayBanner?: Phaser.GameObjects.Container;
   /** Live parts of desk objects, updated after every change. */
-  private live: { phone?: Phaser.GameObjects.Container; reports?: Phaser.GameObjects.Container; reportBadge?: Phaser.GameObjects.Container; timer?: Phaser.GameObjects.Container; phoneBadge?: Phaser.GameObjects.Container; seal?: Phaser.GameObjects.Container } = {};
+  private live: { phone?: Phaser.GameObjects.Container; reports?: Phaser.GameObjects.Container; reportBadge?: Phaser.GameObjects.Container; timer?: Phaser.GameObjects.Container; phoneBadge?: Phaser.GameObjects.Container; seal?: Phaser.GameObjects.Container; book?: Phaser.GameObjects.Container } = {};
   private refreshQueued = false;
   private window?: Phaser.GameObjects.Container;
   private living?: LivingDesk;
@@ -158,7 +160,7 @@ export class DeskScene extends Phaser.Scene {
     this.place(O.mirror(this, game.leaderLook), 286, 24, 'Mirror', () => game.act({ t: 'mirror' }));
     this.window = this.place(this.makeWindow(true), 478, 30, 'Window', () => this.toast('The people wave. They were told to.'));
     this.buildSharedDesk(true);
-    this.place(O.decreeBook(this), 226, 160, 'Decree book', () => this.toast('Decrees come in a later update'));
+    this.live.book = this.place(O.decreeBook(this), 226, 160, 'Decree book', () => this.open((close) => decreePanel(this, game, close)));
     const capital = () => this.open((close) => capitalPanel(this, game, close));
     this.live.seal = this.place(O.capitalSeal(this, game.view.capital ?? 0), 372, 282, 'Political capital', capital);
     this.add.existing(O.label(this, { x: 400, y: 337, s: 'CAPITAL', c: 'gold', align: 'center' }));
@@ -210,6 +212,8 @@ export class DeskScene extends Phaser.Scene {
     if (this.overlay || game.view.campWeeks > 0 || game.view.paused || game.view.over) return;
     const overlay = make(() => {
       if (this.overlay === overlay) this.overlay = null;
+      // A decrees paper may have been waiting for the desk to be clear.
+      if (this.sys.isActive()) this.queueRefresh();
     });
     this.overlay = overlay;
   }
@@ -261,9 +265,13 @@ export class DeskScene extends Phaser.Scene {
 
     const v = g.view;
     this.living?.update(v);
-    if (v.news && v.news.id > seenNews()) {
+    // Front pages one at a time, oldest first: the next comes when this one is put down.
+    // A coup stops everything; the decrees paper waits until no panel is open.
+    const paper = v.papers.find((p) => p.id > seenNews());
+    if (paper && !this.paper?.active && (paper.kind !== 'decrees' || !this.overlay)) {
       this.overlay?.close();
-      showNewspaper(this, g, v.news);
+      this.paper = showNewspaper(this, g, paper);
+      this.paper.once(Phaser.GameObjects.Events.DESTROY, () => { if (this.sys.isActive()) this.queueRefresh(); });
     }
     const top = v.reports[0];
     setLabel(this.live.reports, 1, top ? `REPORT ${top.number}` : 'NO REPORTS');
@@ -271,6 +279,17 @@ export class DeskScene extends Phaser.Scene {
     setLabel(this.live.timer, 1, top ? `${top.due} WEEK${top.due === 1 ? '' : 'S'} LEFT` : 'DESK IS CLEAR', 62);
     setBadge(this.live.phoneBadge, g.unreadTotal);
     setLabel(this.live.seal, 1, String(v.capital ?? 0), 28);
+    // The open book shows the Leader's newest decree: one waiting to print, or the last printed.
+    if (this.live.book) {
+      const waiting = v.draftDecrees?.at(-1);
+      const printed = v.papers.filter((p) => p.kind === 'decrees' && p.about === v.me && p.decrees?.length).at(-1)?.decrees?.at(-1);
+      const latest = waiting ?? printed;
+      setLabel(this.live.book, 1, latest ? 'DECREE' : 'DECREE 1', 57);
+      // The page holds five lines; a longer decree ends in dots.
+      const lines = latest ? wrap(`${latest}.`, 88).split('\n') : ['TUESDAY IS', 'RENAMED IN', 'HONOUR OF', 'THE GREAT', 'LEADER.'];
+      if (lines.length > 5) lines.splice(4, lines.length, `${lines[4]}...`);
+      setLabel(this.live.book, 2, lines.join('\n'));
+    }
 
     if (v.over || v.campWeeks > 0 || v.paused) this.tooltip.setVisible(false);
     if (v.over) {
@@ -354,6 +373,12 @@ export class DeskScene extends Phaser.Scene {
     c.add(O.label(this, { x: 356, y: 64, s: 'SECRETS OF THE ERA', role: 'heading', c: 'paper' }));
     const secrets = v.secrets?.length ? v.secrets.slice(-12) : ['Nobody betrayed anybody. Suspicious.'];
     c.add(O.label(this, { x: 340, y: 84, s: secrets.map((t) => wrap(t, 280)).join('\n'), c: 'paperShade' }));
+    // The decrees of the era (the latest few, whoever signed them).
+    const decrees = (v.decreeLog ?? []).map((d) => wrap(`${game.name(d.leader)}: ${d.title}`, 300).split('\n')).flat().slice(-6);
+    if (decrees.length) {
+      c.add(O.label(this, { x: 24, y: 250, s: 'DECREES OF THE ERA', role: 'heading', c: 'paper' }));
+      c.add(O.label(this, { x: 24, y: 268, s: decrees.join('\n'), c: 'paperShade' }));
+    }
     this.results = c;
   }
 
