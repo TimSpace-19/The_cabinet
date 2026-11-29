@@ -321,6 +321,7 @@ function swissPage(s: Sheet, g: Game, y: number): void {
   const cost = v.skim === 0 ? 'Nothing taken from the budget.'
     : `+${lv.perWeek} a week · ${g.isLeader ? 'real mood -1' : 'a trace'} every ${lv.traceEvery} wk${v.skim === 2 ? ' · ministry suffers' : ''}`;
   s.text(12, y + 24, cost, { c: v.skim === 2 ? 'red' : 'iron' });
+  if (!g.isLeader && v.skimmed > 0) s.text(s.w - 12, y + 5, `AUDIT TAKES BACK ${n(v.skimmed)}`, { c: 'red', align: 'right' });
   y += 42;
   s.rule(y);
   y += 6;

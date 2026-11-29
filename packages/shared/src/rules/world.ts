@@ -128,6 +128,8 @@ export interface PlayerState extends Seat {
   wires: Wire[];
   /** Weekly skim level (index into SKIM_LEVELS). */
   skim: number;
+  /** Skimmed since the last audit: an audit or freeze that catches you takes it back from Zurich. */
+  skimmed: number;
   /** Weeks the Swiss account stays frozen (no wires either way). */
   frozenWeeks: number;
   /** The medal the current Leader pinned on this minister, if any. */
@@ -284,7 +286,7 @@ export class World {
     this.nation = setup.nation;
     this.totalWeeks = setup.eraYears * WEEKS_PER_YEAR;
     this.players = setup.players.map((s) => ({
-      ...s, connected: true, cash: 0, swiss: 0, wires: [], skim: 0, frozenWeeks: 0, medal: null, traces: 0, suspicion: 20, campWeeks: 0, campReason: '', ore: 0, quota: 0,
+      ...s, connected: true, cash: 0, swiss: 0, wires: [], skim: 0, skimmed: 0, frozenWeeks: 0, medal: null, traces: 0, suspicion: 20, campWeeks: 0, campReason: '', ore: 0, quota: 0,
       weeksAsLeader: 0, comradeOf: null, weeksAsComrade: 0, noise: 0, log: [], reports: [], decks: {}, seen: {}, backing: 0, pending: [], favours: {}, files: new Set(), tapping: null,
     }));
     for (const p of this.players) p.noise = this.drawNoise();
@@ -400,6 +402,7 @@ export class World {
         treasury.budget -= take;
         treasury.leak += take;
         p.swiss += take;
+        if (p.role !== 'leader') p.skimmed += take;
       }
       if (this.week % level.traceEvery === 0) {
         if (p.role === 'leader') this.ministries.police.realMood = clamp(this.ministries.police.realMood - 1, 0, 100);
@@ -410,6 +413,21 @@ export class World {
     if (this.week % STATEMENT_WEEKS === 0 && (p.swiss > 0 || p.skim > 0)) {
       this.notice(p, `Your statement from ${BANK_NAME}: ${p.swiss.toLocaleString('en')}${p.frozenWeeks ? ' (frozen)' : ''}.`);
     }
+  }
+
+  /**
+   * Caught by an audit or a freeze: everything skimmed since the last audit goes back out of
+   * the Swiss account (as much as is left) into the Leader's.
+   */
+  private clawBack(t: PlayerState, leader: PlayerState): number {
+    const back = Math.min(t.skimmed, t.swiss);
+    t.skimmed = 0;
+    if (back > 0) {
+      this.swissMoney(t, -back, 'skim found by the auditors');
+      this.swissMoney(leader, back, `skim taken back from ${t.name}`);
+      this.secrets.push(`The auditors took back ${back.toLocaleString('en')} that ${t.name} had skimmed.`);
+    }
+    return back;
   }
 
   /** A greedy skim shows in the ministry it comes from. */
@@ -867,9 +885,12 @@ export class World {
       const t = target!;
       this.notice(t, 'Auditors went through your drawers today.');
       if (t.traces >= 4) {
-        this.sendToCamp(t, `The Leader's audit found ${t.traces} traces of corruption.`, 'short');
-        return `The audit found ${t.traces} traces. ${t.name} is on the train.`;
+        const back = this.clawBack(t, me);
+        this.sendToCamp(t, `The Leader's audit found ${t.traces} traces of corruption.${back ? ` And your skim: ${back.toLocaleString('en')} taken back from Zurich.` : ''}`, 'short');
+        if (back) t.campReason = t.campReason.replace('Your Swiss account is safe.', 'The rest of your Swiss account is safe.');
+        return `The audit found ${t.traces} traces. ${t.name} is on the train.${back ? ` +${back.toLocaleString('en')} skim taken back to your Swiss account` : ''}`;
       }
+      t.skimmed = 0;
       return `${t.name}: ${t.traces} traces. Clean, for now.`;
     }
     if (o.name === 'RESHUFFLE') {
@@ -891,10 +912,11 @@ export class World {
         this.notice(t, `${BANK_NAME} writes: the Great Leader asked about your account. We said nothing. Yet.`);
         return `${BANK_NAME} regrets: ${t.name} has only ${t.traces} traces. No grounds`;
       }
-      const seized = Math.round(t.swiss * FREEZE_SHARE);
-      if (seized) {
-        this.swissMoney(t, -seized, 'frozen and "reviewed"');
-        this.swissMoney(me, seized, `seized from ${t.name}`);
+      const back = this.clawBack(t, me);
+      const seized = back + Math.round(t.swiss * FREEZE_SHARE);
+      if (seized - back) {
+        this.swissMoney(t, -(seized - back), 'frozen and "reviewed"');
+        this.swissMoney(me, seized - back, `seized from ${t.name}`);
       }
       t.frozenWeeks = FREEZE_WEEKS;
       this.notice(t, `${BANK_NAME}: your account is frozen for ${FREEZE_WEEKS} weeks.${seized ? ` ${seized} went to the Great Leader.` : ''}`);
@@ -1257,6 +1279,7 @@ export class World {
       swiss: me.swiss,
       wires: me.wires.map((w) => ({ ...w })),
       skim: me.skim,
+      skimmed: me.skimmed,
       frozenWeeks: me.frozenWeeks,
       medals: this.players.filter((p) => p.medal).map((p) => ({ to: p.id, ...p.medal! })),
       wealth: this.wealth(me),

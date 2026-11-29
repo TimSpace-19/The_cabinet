@@ -50,7 +50,7 @@ export function briefingFor(role: Role): Briefing {
     left: [
       ['YOUR GOAL', `Get rich, or take the throne. Score: your Swiss account + ${SCORE_PER_WEEK_AS_LEADER} for each week you rule.`],
       ['HOW TO RULE', `Plot a coup in the DRAWER: invite ministers, count down 6 weeks. You bring ${info.brings} (+${info.power}). Win: joiners share the loot and earn ${SCORE_PER_WEEK_AS_COMRADE} a week. Pretenders fight for the Leader.`],
-      ['DANGERS', 'Shady deals leave TRACES: with 4+ an audit sends you to the labour camp and takes a third of your cash. At 85% SUSPICION you are purged.'],
+      ['DANGERS', 'Shady deals leave TRACES: with 4+ an audit sends you to the labour camp, takes a third of your cash and your skim back from Zurich. At 85% SUSPICION you are purged.'],
     ],
     right: [
       [`YOUR MINISTRY: ${info.name.toUpperCase()}`, tips],

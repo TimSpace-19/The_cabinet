@@ -356,7 +356,7 @@ boring"; it found nine points, ranked worst first. The user chose to fix the fir
   to an old deck holding shared cards seen elsewhere (a card 3 times). `draw` now takes the
   least-seen card left in the deck.
 - Tests: `packages/shared/test/incentives.test.ts` (10); 216 in all pass.
-- Still open from the third review (3 and 4 are done below): the deck used up in one game (5), passive skim (6), the idle
+- Still open from the third review (3, 4 and 6 are done below): the deck used up in one game (5), the idle
   Leader (7), no public moment (8), small pacing points (9).
 
 ## The labour camp mine (third review point 3, 29 Nov; not committed yet)
@@ -405,6 +405,20 @@ matters a little or is gone (the user chose the mix):
   orders. Checked in the browser; all fit.
 - Tests: `packages/shared/test/numbers.test.ts` (8); 273 in all pass.
 - Noticed, not changed: in the capital panel the FREEZE row's text runs under the MAX button.
+
+## Skim at risk (third review point 6, 29 Nov; not committed yet)
+
+The skim paid forever once set: GREEDY is about 12,000 over a 6-year era, and getting caught
+only cost cash at home. The user chose **getting caught costs Zurich**, amounts kept (15 / 40).
+- `skimmed` (PlayerState and view): what a minister skimmed since their last audit. The
+  Leader's own skim is never counted.
+- An **audit that catches** (4+ traces) or a **FREEZE** takes it back out of the Swiss account
+  (at most what is there) into the Leader's (`clawBack`); a freeze then takes 20% of the rest.
+  A **clean audit** resets the count (books closed). A purge is no audit: the count stays.
+- The camp text and the era's secrets say how much was taken back. The Swiss tab shows
+  "AUDIT TAKES BACK n" beside the skim buttons; the minister's sealed orders mention it.
+- Tests: `packages/shared/test/skim.test.ts` (7). Checked in `?desk`: the tab, the orders
+  and an audit (1,360 back to the Leader, camp text).
 
 ## Setup on the Windows PC (28 Nov 2026)
 

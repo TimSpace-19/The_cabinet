@@ -146,6 +146,8 @@ export interface PlayerView {
   wires: WireView[];
   /** Your weekly skim level (index into SKIM_LEVELS). */
   skim: number;
+  /** Skimmed since your last audit: what an audit or freeze that catches you takes back. */
+  skimmed: number;
   frozenWeeks: number;
   /** Every medal worn right now (public). */
   medals: MedalView[];
