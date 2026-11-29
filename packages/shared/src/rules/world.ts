@@ -49,6 +49,21 @@ export const SKIM_LEVELS = [
 export const FREEZE_TRACES = 3;
 export const FREEZE_SHARE = 0.2;
 export const FREEZE_WEEKS = 12;
+/**
+ * Medals the Great Leader pins on ministers. A decorated minister who stays loyal adds the
+ * rank's defence against every coup; one who joins a coup has it torn off in public.
+ */
+export const MEDAL_RANKS = [
+  { name: 'BRONZE', cost: 2, defence: 1 },
+  { name: 'SILVER', cost: 4, defence: 2 },
+  { name: 'GOLD', cost: 7, defence: 3 },
+] as const;
+export const MEDAL_LETTERS = 32;
+/** Names for a Leader who cannot think of one. */
+export const MEDAL_NAMES = [
+  'ORDER OF THE GOLDEN TURNIP', 'HERO OF THE FIVE-YEAR PLAN', 'STAR OF ETERNAL APPLAUSE', 'ORDER OF THE LOYAL MOUSTACHE',
+  'MEDAL FOR NOT ASKING', 'CROSS OF THE FULL GRANARY', 'ORDER OF THE STEADY HAND', 'BADGE OF CORRECT OPINIONS',
+];
 /** A statement from the Swiss bank arrives this often. */
 export const STATEMENT_WEEKS = 4;
 export const BANK_NAME = 'BANQUE DES ALPES';
@@ -87,6 +102,8 @@ export interface PlayerState extends Seat {
   skim: number;
   /** Weeks the Swiss account stays frozen (no wires either way). */
   frozenWeeks: number;
+  /** The medal the current Leader pinned on this minister, if any. */
+  medal: Medal | null;
   traces: number;
   suspicion: number;
   campWeeks: number;
@@ -106,6 +123,13 @@ export interface PlayerState extends Seat {
   files: Set<string>;
   /** The player this one (as Secret Police) listens to. */
   tapping: string | null;
+}
+
+export interface Medal {
+  name: string;
+  /** Index into MEDAL_RANKS. */
+  rank: number;
+  week: number;
 }
 
 export interface Wire {
@@ -224,7 +248,7 @@ export class World {
     this.nation = setup.nation;
     this.totalWeeks = setup.eraYears * WEEKS_PER_YEAR;
     this.players = setup.players.map((s) => ({
-      ...s, connected: true, cash: 0, swiss: 0, wires: [], skim: 0, frozenWeeks: 0, traces: 0, suspicion: 20, campWeeks: 0, campReason: '',
+      ...s, connected: true, cash: 0, swiss: 0, wires: [], skim: 0, frozenWeeks: 0, medal: null, traces: 0, suspicion: 20, campWeeks: 0, campReason: '',
       weeksAsLeader: 0, log: [], reports: [], decks: {}, seen: {}, backing: 0, pending: [], favours: {}, files: new Set(), tapping: null,
     }));
     for (const p of this.players) for (let i = 0; i < 3; i++) this.addReport(p, this.draw(p), 4);
@@ -707,6 +731,8 @@ export class World {
         me.skim = a.level;
         return a.level === 0 ? 'The skim stops. The budget breathes again' : `Skim set to ${SKIM_LEVELS[a.level].name}: +${SKIM_LEVELS[a.level].perWeek} a week to Zurich`;
       }
+      case 'medal':
+        return this.award(me, this.player(a.target), a.rank, a.name);
       case 'mirror':
         if (me.role !== 'leader') return '';
         // Admiring yourself pays once a month, or the capital would be one click away.
@@ -877,7 +903,8 @@ export class World {
     const loyal = this.ministers().filter((m) => m !== plotter && m.campWeeks === 0 && !joined(m.id));
     const counts = (id: string) => coup.answers[id] === 'join' || (asSeen && coup.answers[id] === 'pretend');
     for (const m of this.ministers()) if (m !== plotter && counts(m.id) && m.campWeeks === 0) strength += this.powerOf(m);
-    return { strength, defence: 4 + loyal.length + Math.round(plotter.suspicion / 20) + (this.oathWeeks > 0 ? 2 : 0) + this.guard };
+    const medals = loyal.reduce((sum, m) => sum + (m.medal ? MEDAL_RANKS[m.medal.rank].defence : 0), 0);
+    return { strength, defence: 4 + loyal.length + medals + Math.round(plotter.suspicion / 20) + (this.oathWeeks > 0 ? 2 : 0) + this.guard };
   }
 
   private invite(me: PlayerState, target?: PlayerState): string {
@@ -970,7 +997,10 @@ export class World {
     const traitor = Object.entries(coup.answers).find(([id, a]) => a === 'pretend' && this.player(id)!.campWeeks === 0);
     const joiners = Object.entries(coup.answers).filter(([, a]) => a === 'join').map(([id]) => this.player(id)!);
     const old = this.leader;
+    for (const j of joiners) if (j.medal) this.loseMedal(j, `${j.name} tore off the ${this.medalTitle(j.medal)} to join the coup.`);
     if (!traitor && strength + mood > defence && old) {
+      // The new regime does not honour the old one's medals.
+      for (const p of this.players) p.medal = null;
       this.loot(old, plotter, joiners.filter((j) => j.campWeeks === 0 && j.role !== 'leader'));
       old.role = plotter.role;
       plotter.role = 'leader';
@@ -1018,6 +1048,37 @@ export class World {
     this.secrets.push(`The palace of ${old.name} was looted: ${total}.`);
   }
 
+  // ------------------------------------------------------------ medals
+
+  medalTitle(m: Medal): string {
+    return `${MEDAL_RANKS[m.rank].name} ${m.name}`;
+  }
+
+  /** The Leader pins a medal on a minister: capital for the rank, announced to everyone. */
+  private award(me: PlayerState, target: PlayerState | undefined, rank: number, name: string): string {
+    if (me.role !== 'leader') return '';
+    const r = MEDAL_RANKS[rank];
+    if (!r) return '';
+    if (!target || target.role === 'leader' || target.campWeeks > 0) return 'Choose a minister first';
+    if (this.capital < r.cost) return 'Not enough political capital';
+    const title = name.trim().slice(0, MEDAL_LETTERS).trim().toUpperCase() || MEDAL_NAMES[Math.floor(this.rnd() * MEDAL_NAMES.length)];
+    if (target.medal && target.medal.rank > rank) return `${target.name} already wears a ${MEDAL_RANKS[target.medal.rank].name} medal. A smaller one would be an insult`;
+    this.capital -= r.cost;
+    target.medal = { name: title, rank, week: this.week };
+    const said = `${target.name} receives the ${r.name} ${title}`;
+    this.say('cabinet', 'sys', `${said}. Applause.`);
+    this.notice(target, `The Great Leader pins the ${r.name} ${title} on your chest. Wear it with loyalty.`);
+    this.notice('all', `${said}.`);
+    return '';
+  }
+
+  /** A medal comes off: announced to everyone, kept for the history of the era. */
+  private loseMedal(p: PlayerState, why: string): void {
+    p.medal = null;
+    this.notice('all', why);
+    this.secrets.push(why);
+  }
+
   // ------------------------------------------------------------ labour camp
 
   sendToCamp(p: PlayerState, reason: string, weeks: number): void {
@@ -1034,6 +1095,7 @@ export class World {
       if (leader) this.money(leader, taken, `confiscated from ${p.name}`);
     }
     p.skim = 0;
+    if (p.medal) this.loseMedal(p, `${p.name}'s ${this.medalTitle(p.medal)} was stripped at the camp gate.`);
     p.campReason = `${reason} A third of the cash in your safe is confiscated.${p.swiss > 0 ? ' Your Swiss account is safe.' : ''}`;
   }
 
@@ -1106,6 +1168,7 @@ export class World {
       wires: me.wires.map((w) => ({ ...w })),
       skim: me.skim,
       frozenWeeks: me.frozenWeeks,
+      medals: this.players.filter((p) => p.medal).map((p) => ({ to: p.id, ...p.medal! })),
       wealth: this.wealth(me),
       ...(posts.includes('treasury') ? { bankWires: this.bankWires.map((w) => ({ ...w })) } : {}),
       traces: me.traces,

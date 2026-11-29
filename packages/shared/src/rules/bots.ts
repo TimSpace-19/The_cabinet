@@ -49,6 +49,11 @@ export function botsAct(w: World, rnd: () => number = Math.random): void {
       const audit = ORDERS.find((o) => o.name === 'AUDIT A MINISTER')!;
       const freeze = ORDERS.find((o) => o.name === 'FREEZE AN ACCOUNT')!;
       if (worst && worst.suspicion > 70 && w.capital >= w.orderCost(purge) && chance(0.3)) w.act(bot.id, { t: 'order', name: purge.name, target: worst.id });
+      else if (w.capital >= 6 && chance(0.03)) {
+        // Reward the least suspicious minister now and then.
+        const best = [...others].sort((a, b) => a.suspicion - b.suspicion)[0];
+        if (best && !best.medal) w.act(bot.id, { t: 'medal', target: best.id, rank: 0, name: '' });
+      }
       else if (worst && worst.traces >= 3 && w.capital >= w.orderCost(freeze) + 4 && chance(0.04)) w.act(bot.id, { t: 'order', name: freeze.name, target: worst.id });
       else if (worst && w.capital >= w.orderCost(audit) + 4 && chance(0.08)) w.act(bot.id, { t: 'order', name: audit.name, target: worst.id });
       continue;

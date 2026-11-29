@@ -84,6 +84,10 @@ Everything is an object; there are no classic menus.
 The **Leader's desk** is gold: a mirror instead of the portrait, a board of 40 medals,
 the golden decree book, a golden phone and the **political capital** seal.
 
+- **Medal board** (Leader): pin a named medal on a minister for political capital (bronze 2,
+  silver 4, gold 7). While they stay loyal it adds +1/+2/+3 to the Leader's coup defence;
+  joining a coup tears it off in public. Medals last until the camp or a new Leader.
+
 ## Corruption and risk
 
 - Shady actions bring money or power but leave **traces of corruption**. An audit that finds

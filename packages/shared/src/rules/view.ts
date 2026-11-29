@@ -27,6 +27,14 @@ export interface LedgerEntry {
   swiss?: boolean;
 }
 
+export interface MedalView {
+  to: string;
+  name: string;
+  /** Index into MEDAL_RANKS. */
+  rank: number;
+  week: number;
+}
+
 export interface WireView {
   amount: number;
   to: 'swiss' | 'cash';
@@ -133,6 +141,8 @@ export interface PlayerView {
   /** Your weekly skim level (index into SKIM_LEVELS). */
   skim: number;
   frozenWeeks: number;
+  /** Every medal worn right now (public). */
+  medals: MedalView[];
   /** Cash + Swiss + on the way. */
   wealth: number;
   /** Treasury only: big wires the central bank noticed, newest first (sender unknown). */
@@ -207,6 +217,7 @@ export type GameAction =
   | { t: 'mirror' }
   | { t: 'wire'; to: 'swiss' | 'cash'; amount?: number }
   | { t: 'skim'; level: number }
+  | { t: 'medal'; target: string; rank: number; name: string }
   | { t: 'decree'; title: string }
   | { t: 'undecree'; index: number }
   | { t: 'react'; applaud: boolean }

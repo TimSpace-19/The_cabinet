@@ -239,7 +239,7 @@ free routine. The user chose:
 - **Calm-down buttons fade:** parade, election, palace wing, cook the books, hide traces halve
   for each use within 12 weeks (6, 3, 2, 1, 0).
 - Tests: `packages/shared/test/stakes.test.ts` (9).
-- Kept for later: the **medal mechanic** (the Leader rewards ministers from the medal board).
+- The **medal mechanic** was built later (see Medals below).
   Not chosen: Leader buttons to raise or lower suspicion directly.
 
 ## Swiss bank account (29 Nov, done; not committed yet)
@@ -265,6 +265,24 @@ They chose two pots and every proposed idea except fleeing abroad:
 - **Statement**: the drawer's third tab is now SWISS ACCOUNT (BANQUE DES ALPES, numbered
   account), and a statement notice arrives every 4 weeks. The desk book reads SWISS.
 - Tests: `packages/shared/test/swiss.test.ts` (9). Numbers are first guesses for the playtest.
+
+## Medals (29 Nov, done; not committed yet)
+
+The user wanted the Leader to spend political capital on named medals, the bonus growing with
+the capital spent. They chose: medals **bind the minister to the Leader**, **three ranks**,
+**this era only**, **announced to everyone**.
+- The medal board on the Leader's desk opens THE MEDAL BOARD (`medalPanel`): type a name
+  (32 letters; empty: a ready-made one from `MEDAL_NAMES`), pick BRONZE (2 capital, +1
+  defence), SILVER (4, +2) or GOLD (7, +3), click a minister (`{ t: 'medal' }`).
+- A decorated minister who stays loyal adds the rank to the Leader's defence against every
+  coup (`coupNumbers`). One medal each; a smaller one than the one worn is refused.
+- Joining a coup keeps it secret until the day: then the medal is torn off in public. The
+  camp strips medals; a new Leader voids all the old regime's medals. Lost medals go into the
+  secrets of the era.
+- Everyone sees medals (`medals` in the view): the cabinet line, a notice, the wall chart
+  ("silver medal"); a decorated minister sees "Your medal" there.
+- The bot Leader sometimes gives a bronze to the least suspicious minister.
+- Tests: `packages/shared/test/medals.test.ts` (6).
 
 Next: milestone 7, playtest with friends. Ask before starting.
 

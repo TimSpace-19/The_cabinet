@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BANK_NAME, DECREE_LETTERS, DIRTY_DEALS, MANAGEMENT, MAX_DECREES, ORDERS, DECREE_WEEKS, SKIM_LEVELS, WIRE_FEE, scoreOf, ministryInfo, type Action, type Ministry, type OtherPlayer, type Post } from '@cabinet/shared';
+import { BANK_NAME, DECREE_LETTERS, DIRTY_DEALS, MANAGEMENT, MAX_DECREES, MEDAL_LETTERS, MEDAL_RANKS, ORDERS, DECREE_WEEKS, SKIM_LEVELS, WIRE_FEE, scoreOf, ministryInfo, type Action, type Ministry, type OtherPlayer, type Post } from '@cabinet/shared';
 import { shortDateLabel } from '../game/calendar';
 import { briefingFor } from '../game/briefing';
 import type { Game } from '../game/game';
@@ -395,13 +395,17 @@ export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
       right.row('Traces of corruption', `${v.traces} / 10${v.traces >= 4 ? ' · audit risk' : ''}`, v.traces >= 4);
       right.row("Leader's suspicion", `${v.suspicion}%${v.suspicion >= 85 ? ' · purge near' : ''}`, v.suspicion >= 60);
       right.row('Support for your coup', signed(v.backing), v.backing < 0);
+      const mine = v.medals.find((m) => m.to === v.me);
+      if (mine) right.row('Your medal', `${MEDAL_RANKS[mine.rank].name} · do not join a coup`);
     }
+    const medalOf = (id: string) => v.medals.find((m) => m.to === id);
     right.head('THE CABINET');
     for (const p of v.players) {
       if (p.id === g.me) continue;
       const a = v.coup?.answers[p.id];
       const tagsFor = (short: boolean) => [
         p.inCamp ? (short ? 'camp' : 'in the camp') : '',
+        medalOf(p.id) ? `${MEDAL_RANKS[medalOf(p.id)!.rank].name.toLowerCase()} medal` : '',
         leader && p.suspicion !== undefined && p.role !== 'leader' ? (short ? `susp. ${p.suspicion}%` : `suspicion ${p.suspicion}%`) : '',
         v.favours[p.id] === 'forced' ? 'blackmailed' : v.favours[p.id] ? 'owes you' : '',
         v.files.includes(p.id) ? 'file' : '',
@@ -538,6 +542,89 @@ export function decreePanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet
     blink.remove();
     onClose();
   });
+  scene.input.keyboard?.on('keydown', onKey);
+  return sheet;
+}
+
+// ---------------------------------------------------------------- medal board
+
+/**
+ * The Leader's medal board: name a medal, pick a rank (capital), pin it on a minister.
+ * A decorated minister who stays loyal adds the rank to the Leader's defence against coups.
+ */
+export function medalPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet {
+  let typed = '';
+  let rank = 0;
+  let cursorOn = true;
+  let inputText: { setText(t: string): unknown } | null = null;
+  const fresh = onceEach();
+  const onKey = (e: KeyboardEvent) => {
+    if (!fresh(e)) return;
+    if (e.key === 'Backspace') typed = typed.slice(0, -1);
+    else if (e.key.length === 1 && typed.length < MEDAL_LETTERS) typed += e.key.toUpperCase();
+    else return;
+    sheet.render();
+  };
+  const blink = scene.time.addEvent({ delay: 450, loop: true, callback: () => {
+    cursorOn = !cursorOn;
+    inputText?.setText(typed + (cursorOn ? '_' : ''));
+  } });
+
+  const sheet = new Sheet(scene, 540, 300, (s) => {
+    const v = g.view;
+    const capital = v.capital ?? 0;
+    inputText = null;
+    s.text(12, 9, 'THE MEDAL BOARD', { role: 'heading' });
+    s.text(s.w - 34, 9, `${capital} CAPITAL`, { c: 'red', align: 'right' });
+    s.rule(26);
+    const hint = s.text(12, 34, 'A loyal medal holder adds to your defence against every coup. Joining a coup tears the medal off, in public.', { c: 'iron', wrap: s.w - 24 });
+
+    // The engraving: the medal's name.
+    let y = Math.round(34 + hint.height + 8);
+    s.text(12, y + 8, 'NAME', { c: 'iron' });
+    s.box(60, y, s.w - 72, 26, 'paper', 'ink');
+    inputText = s.text(66, y + 8, typed + (cursorOn ? '_' : ''));
+    if (!typed) s.text(s.w - 18, y + 8, 'empty: the committee names it', { c: 'stone', align: 'right' });
+    y += 34;
+
+    // The rank: what it costs and what it is worth.
+    const bw = Math.floor((s.w - 24 - 12) / 3);
+    MEDAL_RANKS.forEach((r, i) => {
+      s.button(12 + i * (bw + 6), y, bw, 32, r.name, () => { rank = i; s.render(); }, {
+        sub: `COST ${r.cost} · +${r.defence} DEFENCE`, selected: rank === i, disabled: capital < r.cost, align: 'center',
+      });
+    });
+    y += 40;
+
+    const r = MEDAL_RANKS[rank];
+    s.box(12, y, s.w - 24, 30, 'paper', capital >= r.cost ? 'ink' : 'stone');
+    s.text(18, y + 9, `PIN THE ${r.name} ON:`, { c: capital >= r.cost ? 'ink' : 'stone' });
+    const ministers = v.players.filter((p) => p.role !== 'leader');
+    if (capital >= r.cost) {
+      targetButtons(s, s.w - 14, y + 5, ministers, (p) => {
+        g.act({ t: 'medal', target: p.id, rank, name: typed });
+        typed = '';
+        s.render();
+      });
+    } else s.text(s.w - 18, y + 9, 'not enough capital', { c: 'stone', align: 'right' });
+    y += 40;
+
+    s.text(12, y, 'WORN NOW', { role: 'heading' });
+    y += 16;
+    s.rule(y - 2, 12, s.w - 24, 'paperShade');
+    if (!v.medals.length) s.text(12, y + 2, 'Nobody. The cabinet is naked of honours.', { c: 'stone' });
+    for (const m of v.medals) {
+      const rk = MEDAL_RANKS[m.rank];
+      s.text(12, y + 2, g.name(m.to));
+      s.text(90, y + 2, `${rk.name} ${m.name}`, { c: m.rank === 2 ? 'goldDark' : 'ink' });
+      s.text(s.w - 12, y + 2, `DEFENCE +${rk.defence}`, { c: 'iron', align: 'right' });
+      y += 15;
+    }
+  }, () => {
+    scene.input.keyboard?.off('keydown', onKey);
+    blink.remove();
+    onClose();
+  }, true);
   scene.input.keyboard?.on('keydown', onKey);
   return sheet;
 }

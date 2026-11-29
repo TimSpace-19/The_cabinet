@@ -8,7 +8,7 @@ import { LEADER_THEME, MINISTER_THEME, type Post, type Theme } from '../art/obje
 import { shortDateLabel } from '../game/calendar';
 import { game, type Role } from '../game/game';
 import type { PixelText } from '../ui/pixelText';
-import { briefingPanel, capitalPanel, decreePanel, drawerPanel, managementPanel, phonePanel, statsPanel } from '../ui/panels';
+import { briefingPanel, capitalPanel, decreePanel, drawerPanel, managementPanel, medalPanel, phonePanel, statsPanel } from '../ui/panels';
 import { ReportView } from '../ui/ReportView';
 import { LivingDesk } from './living';
 import { seenNews, showNewspaper } from '../ui/newspaper';
@@ -155,7 +155,7 @@ export class DeskScene extends Phaser.Scene {
   }
 
   private buildLeaderDesk(): void {
-    this.place(O.medalBoard(this), 48, 30, 'Medal board', () => this.toast('Medal 41 is being made: for wearing 40 medals'));
+    this.place(O.medalBoard(this), 48, 30, 'Medal board', () => this.open((close) => medalPanel(this, game, close)));
     this.place(O.wallChart(this, true), 172, 32, 'State of the nation', () => this.open((close) => statsPanel(this, game, close)));
     this.place(O.mirror(this, game.leaderLook), 286, 24, 'Mirror', () => game.act({ t: 'mirror' }));
     this.window = this.place(this.makeWindow(true), 478, 30, 'Window', () => this.toast('The people wave. They were told to.'));
