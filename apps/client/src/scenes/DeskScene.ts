@@ -12,7 +12,7 @@ import { briefingPanel, capitalPanel, drawerPanel, managementPanel, phonePanel, 
 import { ReportView } from '../ui/ReportView';
 import { LivingDesk } from './living';
 import { seenNews, showNewspaper } from '../ui/newspaper';
-import { nextSoundLevel, preload, soundLabel } from '../ui/sound';
+import { nextSoundLevel, play, preload, soundLabel } from '../ui/sound';
 import { paintWindow } from '../art/window';
 import { wrap } from '../ui/sheet';
 
@@ -32,6 +32,16 @@ const POST_NAMES: Record<Post, { plate: string; manage: string }> = {
 /** Merged ministries (3-4 players) share one crowded desk with both machines. */
 const MERGED_PLATES: Partial<Record<Ministry, string>> = { force: 'FORCE', wealth: 'WEALTH' };
 
+/** The clock turns red for the last year of the era. */
+const LAST_YEAR = 52;
+/** Banners as the era runs out: weeks left, title, line. */
+const ERA_WARNINGS: [number, string, string][] = [
+  [52, 'ONE YEAR LEFT', 'The glorious era ends in a year. Make your move.'],
+  [13, 'THREE MONTHS LEFT', 'Scores are counted when the era ends: ledger + weeks as Leader.'],
+  [4, 'THE FINAL MONTH', 'Last chance for a coup. Or to hide your money.'],
+  [1, 'THE LAST WEEK', 'History is about to be written. By the winners.'],
+];
+
 /** Development keys, single player only: take another post (1-4) or become the Great Leader (L). */
 const ROLE_KEYS: Record<string, Role> = { ONE: 'army', TWO: 'police', THREE: 'treasury', FOUR: 'propaganda', L: 'leader' };
 
@@ -46,6 +56,8 @@ export class DeskScene extends Phaser.Scene {
   private view: View = 'army';
   private dateText!: PixelText;
   private weekText!: PixelText;
+  /** The clock in red, for the last year of the era. */
+  private lateText!: PixelText;
   private coupText!: PixelText;
   private tooltip!: Phaser.GameObjects.Container;
   private toastBox!: Phaser.GameObjects.Container;
@@ -54,6 +66,7 @@ export class DeskScene extends Phaser.Scene {
   private camp?: Phaser.GameObjects.Container;
   private holiday?: Phaser.GameObjects.Container;
   private results?: Phaser.GameObjects.Container;
+  private overlayBanner?: Phaser.GameObjects.Container;
   /** Live parts of desk objects, updated after every change. */
   private live: { phone?: Phaser.GameObjects.Container; reports?: Phaser.GameObjects.Container; reportBadge?: Phaser.GameObjects.Container; timer?: Phaser.GameObjects.Container; phoneBadge?: Phaser.GameObjects.Container; seal?: Phaser.GameObjects.Container } = {};
   private refreshQueued = false;
@@ -273,6 +286,7 @@ export class DeskScene extends Phaser.Scene {
       this.camp = undefined;
     }
     this.showHoliday(v.paused);
+    this.eraWarnings();
     this.overlay?.render();
   }
 
@@ -353,6 +367,7 @@ export class DeskScene extends Phaser.Scene {
     this.add.existing(O.label(this, { x: 8, y: 6, s: game.view.nation.toUpperCase(), c: leader ? 'gold' : 'paper' }));
     this.dateText = this.add.existing(O.label(this, { x: VIEW_W / 2 + 60, y: 6, s: ' ', c: 'paperShade', align: 'center' }));
     this.weekText = this.add.existing(O.label(this, { x: VIEW_W - 8, y: 6, s: ' ', c: leader ? 'gold' : 'paperShade', align: 'right' }));
+    this.lateText = this.add.existing(O.label(this, { x: VIEW_W - 8, y: 6, s: ' ', c: 'red', align: 'right' }));
     this.coupText = this.add.existing(O.label(this, { x: 6, y: VIEW_H - 12, s: ' ', c: 'red' }));
     if (!this.online) this.add.existing(O.label(this, { x: VIEW_W - 6, y: VIEW_H - 12, s: '1-4 MINISTRY  L LEADER', c: leader ? 'goldDark' : 'stone', align: 'right' }));
     // One sound setting: 100%, 50%, off. Sounds load after the first click (browser rule).
@@ -371,10 +386,46 @@ export class DeskScene extends Phaser.Scene {
     const v = g.view;
     this.dateText.setText(shortDateLabel(v.week));
     this.dateText.x = Math.round(VIEW_W / 2 + 60 - this.dateText.width / 2);
-    this.weekText.setText(this.view === 'leader' ? `${v.weeksAsLeader * 7} DAYS IN POWER` : `WEEK ${v.week} OF ${v.totalWeeks}`);
+    // In the last year the clock turns red and counts down.
+    const left = v.totalWeeks - v.week;
+    const late = left <= LAST_YEAR;
+    const days = `${v.weeksAsLeader * 7} DAYS IN POWER`;
+    this.weekText.setVisible(!late).setText(this.view === 'leader' ? days : `WEEK ${v.week} OF ${v.totalWeeks}`);
     this.weekText.x = Math.round(VIEW_W - 8 - this.weekText.width);
+    this.lateText.setVisible(late).setText(`${this.view === 'leader' ? `${v.weeksAsLeader * 7} DAYS · ` : ''}${left} WEEK${left === 1 ? '' : 'S'} LEFT`);
+    this.lateText.x = Math.round(VIEW_W - 8 - this.lateText.width);
     const weeks = g.coupWeeks;
     this.coupText.setText(weeks != null ? `COUP IN ${weeks} WEEK${weeks === 1 ? '' : 'S'}` : ' ');
+  }
+
+  /**
+   * As the era runs out, a banner says so, once per milestone (kept per tab, so a reload
+   * does not repeat it). After a reload only the latest milestone passed is shown.
+   */
+  private eraWarnings(): void {
+    const v = game.view;
+    if (v.over || this.overlayBanner) return;
+    const left = v.totalWeeks - v.week;
+    const due = ERA_WARNINGS.filter(([weeks]) => left <= weeks && left > 0 && v.totalWeeks > weeks);
+    const unseen = due.filter(([weeks]) => !sessionStorage.getItem(`cabinet-era-${v.me}-${weeks}`));
+    if (!unseen.length) return;
+    for (const [weeks] of due) sessionStorage.setItem(`cabinet-era-${v.me}-${weeks}`, '1');
+    const [, title, line] = unseen[unseen.length - 1];
+    play('stamp');
+    const banner = this.add.container(0, 0, [
+      this.add.rectangle(0, 132, VIEW_W, 84, hex('ink')).setOrigin(0).setStrokeStyle(2, hex('red')),
+      O.label(this, { x: VIEW_W / 2, y: 144, s: title, size: 40, c: 'red', align: 'center' }),
+      O.label(this, { x: VIEW_W / 2, y: 190, s: line, c: 'paperShade', align: 'center' }),
+    ]).setDepth(94).setAlpha(0);
+    this.overlayBanner = banner;
+    this.tweens.chain({
+      targets: banner,
+      tweens: [
+        { alpha: 1, duration: 200 },
+        { alpha: 1, duration: 2600 },
+        { alpha: 0, duration: 400, onComplete: () => { banner.destroy(); this.overlayBanner = undefined; } },
+      ],
+    });
   }
 
   /** The window object: its first image is swapped as the day, weather and square change. */

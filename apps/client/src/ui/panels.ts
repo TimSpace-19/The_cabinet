@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DIRTY_DEALS, MANAGEMENT, ORDERS, ministryInfo, type Action, type Ministry, type OtherPlayer, type Post } from '@cabinet/shared';
+import { DIRTY_DEALS, MANAGEMENT, ORDERS, SCORE_PER_WEEK_AS_LEADER, ministryInfo, type Action, type Ministry, type OtherPlayer, type Post } from '@cabinet/shared';
 import { shortDateLabel } from '../game/calendar';
 import { briefingFor } from '../game/briefing';
 import type { Game } from '../game/game';
@@ -245,6 +245,7 @@ function ledgerPage(s: Sheet, g: Game, y: number): void {
   const v = g.view;
   s.text(12, y + 2, 'SECRET LEDGER · FOREIGN ACCOUNT', { c: 'iron' });
   s.text(s.w - 12, y + 2, n(v.ledger), { role: 'heading', align: 'right' });
+  if (v.weeksAsLeader > 0) s.text(s.w - 120, y + 2, `SCORE ${n(v.ledger + v.weeksAsLeader * SCORE_PER_WEEK_AS_LEADER)}`, { c: 'steel', align: 'right' });
   y += 22;
   s.rule(y);
   y += 6;
@@ -304,6 +305,7 @@ export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
     right.head('YOU');
     right.row('Your post', leader ? 'Great Leader' : ministryInfo(g.myMinistry).name);
     right.row('Secret ledger', n(v.ledger) + (v.moneyAbroad ? ' · safe abroad' : ''));
+    right.row('Score so far', `${n(v.ledger + v.weeksAsLeader * SCORE_PER_WEEK_AS_LEADER)} · ruled ${v.weeksAsLeader} wk`);
     if (leader) {
       right.row('Days in power', String(v.weeksAsLeader * 7));
       right.row('Political capital', String(v.capital ?? 0));

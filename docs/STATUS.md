@@ -147,6 +147,15 @@ D radio news ticker, E working decrees, F camp petitions, G endgame warnings) th
   itself on the first day in each office, and again from the nameplate); lobby form 146-0
   "Rules of the State" behind a HOW TO PLAY tag.
 
+## End of the era (G, 29 Nov, done)
+
+- Banners as the era runs out: ONE YEAR LEFT, THREE MONTHS LEFT, THE FINAL MONTH, THE LAST
+  WEEK (once each per tab; after a reload only the latest one passed).
+- In the last year the clock in the top bar turns red and counts the weeks left.
+- "Score so far" (ledger + 50 per week ruled) on the wall chart and, for anyone who has
+  ruled, in the ledger. Only your own score: ranks would give away others' secret ledgers.
+- Still open from the review: C new reports, D radio news ticker, E decrees, F camp petitions.
+
 Next: milestone 7, playtest with friends (hosting for online play is decided there). Ask
 before starting.
 
