@@ -16,13 +16,12 @@ export const FIGURE_H = 72;
 
 const HAIR: Colour = 'ink';
 
-/** Skin colour of each choice; 'shadow' is the dark silhouette of the first portraits. */
+/** Palette colour of each skin choice. */
 const SKIN_COLOURS: Record<LeaderLook['skin'], Colour> = {
   light: 'skinLight',
   medium: 'skinMid',
   brown: 'skinBrown',
   dark: 'skinDark',
-  shadow: 'charcoal',
 };
 
 /** Draws the Leader into the 56 × 72 box at (x, y). */

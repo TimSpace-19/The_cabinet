@@ -15,7 +15,7 @@ const CURATED: LeaderLook[] = [
   { skin: 'medium', cap: 'beret', hair: 'short', face: 'beard', glasses: 'aviator', uniform: 'olive', sash: 'none', medals: 'none' },
   { skin: 'brown', cap: 'plume', hair: 'slick', face: 'handlebar', glasses: 'none', uniform: 'paper', sash: 'red', medals: 'many' },
   { skin: 'light', cap: 'none', hair: 'pompadour', face: 'thin', glasses: 'round', uniform: 'steel', sash: 'gold', medals: 'few' },
-  { skin: 'shadow', cap: 'peaked', hair: 'bald', face: 'none', glasses: 'aviator', uniform: 'olive', sash: 'steel', medals: 'many' },
+  { skin: 'brown', cap: 'peaked', hair: 'bald', face: 'none', glasses: 'aviator', uniform: 'olive', sash: 'steel', medals: 'many' },
   { skin: 'medium', cap: 'none', hair: 'slick', face: 'brush', glasses: 'none', uniform: 'paper', sash: 'red', medals: 'absurd' },
   { skin: 'dark', cap: 'crown', hair: 'pompadour', face: 'handlebar', glasses: 'round', uniform: 'ink', sash: 'gold', medals: 'many' },
   { skin: 'brown', cap: 'beret', hair: 'bald', face: 'thin', glasses: 'none', uniform: 'velvet', sash: 'none', medals: 'few' },

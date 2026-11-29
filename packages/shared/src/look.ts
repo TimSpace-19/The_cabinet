@@ -1,7 +1,7 @@
 /** The parts of the Great Leader's portrait that each player chooses in the lobby. */
 
-/** Skin colours; 'shadow' is the dark silhouette of the first portraits. */
-export const SKINS = ['light', 'medium', 'brown', 'dark', 'shadow'] as const;
+/** Skin colours of the Leader's portrait. */
+export const SKINS = ['light', 'medium', 'brown', 'dark'] as const;
 export const CAPS = ['none', 'peaked', 'beret', 'crown', 'plume'] as const;
 export const HAIRS = ['bald', 'short', 'slick', 'pompadour'] as const;
 export const FACES = ['none', 'thin', 'brush', 'handlebar', 'beard'] as const;
