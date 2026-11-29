@@ -134,6 +134,19 @@ What was built:
 - Square facts are public in every view (`square`), even when the numbers behind them are
   classified.
 
+## Before the playtest (29 Nov, done)
+
+The user asked for an overall review; of the proposals (A limits, B briefing, C new reports,
+D radio news ticker, E working decrees, F camp petitions, G endgame warnings) they chose
+**A and B** for now. C-G stay on the list.
+- **A, limits against click-spamming**: every ministry action and dirty deal waits before
+  it can be used again (1 week; money makers 3; some 2; tip-off 4); the mirror pays once a
+  month. A refused action (`w.refuse(...)`) does not use up its turn. Panels grey out
+  waiting actions with "AGAIN IN N WEEKS"; the view carries `waits`.
+- **B, explaining the game**: sealed orders per role (`src/game/briefing.ts`, opened by
+  itself on the first day in each office, and again from the nameplate); lobby form 146-0
+  "Rules of the State" behind a HOW TO PLAY tag.
+
 Next: milestone 7, playtest with friends (hosting for online play is decided there). Ask
 before starting.
 

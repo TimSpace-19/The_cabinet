@@ -134,6 +134,8 @@ export interface PlayerView {
   oathWeeks?: number;
 
   lines: LineView[];
+  /** Actions you must wait for, by key ('manage:army:2', 'deal:0', 'mirror'): weeks left. */
+  waits: Record<string, number>;
   coup: CoupView | null;
   invitations: Invitation[];
   /** Coups you said yes to (or pretended to), by their plotter. */

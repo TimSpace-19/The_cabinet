@@ -97,6 +97,30 @@ export class World {
   /** Messages for one player ('all' for everyone): the host shows them as toasts. */
   onNotice: (to: string, text: string) => void = () => {};
   private lastRead = new Map<string, number>();
+  /** `${player}|${action}` → the week it can be used again. */
+  private readyAt = new Map<string, number>();
+  private refused = false;
+
+  /** An action that could not be done: its message is shown, but it does not use up its turn. */
+  refuse(message: string): string {
+    this.refused = true;
+    return message;
+  }
+
+  /** Weeks left before a player may repeat an action (0 = ready). */
+  waitFor(id: string, key: string): number {
+    return Math.max(0, (this.readyAt.get(`${id}|${key}`) ?? 0) - this.week);
+  }
+
+  /** Runs an action unless it is still waiting; a done action waits `weeks` before the next. */
+  private limited(me: PlayerState, key: string, weeks: number, run: () => string): string {
+    const left = this.waitFor(me.id, key);
+    if (left > 0) return `Not so fast. Again in ${left} week${left === 1 ? '' : 's'}.`;
+    this.refused = false;
+    const said = run();
+    if (!this.refused) this.readyAt.set(`${me.id}|${key}`, this.week + weeks);
+    return said;
+  }
   private nextReportId = 1;
   private nextCoupId = 1;
 
@@ -287,14 +311,14 @@ export class World {
         if (!action) return '';
         const target = this.player(a.target);
         if (action.target && (!target || target === me)) return '';
-        return action.run(this, me, target);
+        return this.limited(me, `manage:${a.post}:${a.index}`, action.wait ?? 1, () => action.run(this, me, target));
       }
       case 'deal': {
         const deal = DIRTY_DEALS[a.index];
         if (!deal) return '';
         const target = this.player(a.target);
         if (deal.target && (!target || target === me)) return '';
-        return deal.run(this, me, target);
+        return this.limited(me, `deal:${a.index}`, deal.wait ?? 1, () => deal.run(this, me, target));
       }
       case 'order':
         return this.order(me, a.name, this.player(a.target), this.player(a.target2), a.months ?? 1);
@@ -321,8 +345,11 @@ export class World {
       }
       case 'mirror':
         if (me.role !== 'leader') return '';
-        this.capital++;
-        return 'You look magnificent. +1 capital';
+        // Admiring yourself pays once a month, or the capital would be one click away.
+        return this.limited(me, 'mirror', 4, () => {
+          this.capital++;
+          return 'You look magnificent. +1 capital';
+        });
       default:
         return '';
     }
@@ -525,6 +552,16 @@ export class World {
 
   // ------------------------------------------------------------ what each player sees
 
+  /** Weeks left for every limited action of this player (only those still waiting). */
+  private waitsFor(me: PlayerState): Record<string, number> {
+    const out: Record<string, number> = {};
+    const prefix = `${me.id}|`;
+    for (const [k, week] of this.readyAt) {
+      if (k.startsWith(prefix) && week > this.week) out[k.slice(prefix.length)] = week - this.week;
+    }
+    return out;
+  }
+
   private tapMessages(me: PlayerState): ChatMessage[] {
     if (!me.tapping) return [];
     const out: ChatMessage[] = [];
@@ -601,6 +638,7 @@ export class World {
       sees,
       ...(leader ? { capital: this.capital, oathWeeks: this.oathWeeks, orderCosts: Object.fromEntries(ORDERS.map((o) => [o.name, this.orderCost(o)])) } : {}),
       lines,
+      waits: this.waitsFor(me),
       coup,
       invitations: this.coups.filter((c) => c.answers[id] === 'invited').map((c) => ({ coupId: c.id, from: c.instigator, weeks: c.weeks })),
       inCoups: this.coups

@@ -8,7 +8,7 @@ import { LEADER_THEME, MINISTER_THEME, type Post, type Theme } from '../art/obje
 import { shortDateLabel } from '../game/calendar';
 import { game, type Role } from '../game/game';
 import type { PixelText } from '../ui/pixelText';
-import { capitalPanel, drawerPanel, managementPanel, phonePanel, statsPanel } from '../ui/panels';
+import { briefingPanel, capitalPanel, drawerPanel, managementPanel, phonePanel, statsPanel } from '../ui/panels';
 import { ReportView } from '../ui/ReportView';
 import { LivingDesk } from './living';
 import { seenNews, showNewspaper } from '../ui/newspaper';
@@ -108,6 +108,11 @@ export class DeskScene extends Phaser.Scene {
       offToast();
     });
     this.refresh();
+    const seenKey = `cabinet-briefed-${g.myRole}`;
+    if (!sessionStorage.getItem(seenKey) && g.view.campWeeks === 0 && !g.view.over) {
+      sessionStorage.setItem(seenKey, '1');
+      this.time.delayedCall(500, () => this.open((close) => briefingPanel(this, g, close)));
+    }
   }
 
   // ------------------------------------------------------------ layouts
@@ -119,18 +124,19 @@ export class DeskScene extends Phaser.Scene {
     this.window = this.place(this.makeWindow(false), 494, 30, 'Window', () => this.toast('The capital sleeps. Or pretends to.'));
     this.buildSharedDesk(false);
     const manage = (p: Post) => () => this.open((close) => managementPanel(this, game, close, p));
+    const briefing = () => this.open((close) => briefingPanel(this, game, close));
     const posts = MINISTRY_POSTS[ministry];
     if (posts.length === 1) {
       const post = posts[0];
       this.place(O.machine(this, post), 236, 162, POST_NAMES[post].manage, manage(post));
-      this.place(O.nameplate(this, false, 'MINISTER OF', POST_NAMES[post].plate), 440, 284, POST_NAMES[post].manage, manage(post));
+      this.place(O.nameplate(this, false, 'MINISTER OF', POST_NAMES[post].plate), 440, 284, 'Your sealed orders', briefing);
       return;
     }
     // A crowded desk: the second machine sits on top of the first, lower and to the right.
     const [first, second] = posts;
     this.place(O.machine(this, first), 214, 156, POST_NAMES[first].manage, manage(first));
     this.place(O.machine(this, second), 266, 214, POST_NAMES[second].manage, manage(second));
-    this.place(O.nameplate(this, false, 'MINISTER OF', MERGED_PLATES[ministry] ?? ''), 440, 284, 'Nameplate', () => this.toast('Two ministries, one desk, one salary.'));
+    this.place(O.nameplate(this, false, 'MINISTER OF', MERGED_PLATES[ministry] ?? ''), 440, 284, 'Your sealed orders', briefing);
   }
 
   private buildLeaderDesk(): void {
@@ -143,7 +149,7 @@ export class DeskScene extends Phaser.Scene {
     const capital = () => this.open((close) => capitalPanel(this, game, close));
     this.live.seal = this.place(O.capitalSeal(this, game.view.capital ?? 0), 372, 282, 'Political capital', capital);
     this.add.existing(O.label(this, { x: 400, y: 337, s: 'CAPITAL', c: 'gold', align: 'center' }));
-    this.place(O.nameplate(this, true, 'THE GREAT', 'LEADER'), 440, 284, 'Nameplate', () => this.toast('There is only one. You.'));
+    this.place(O.nameplate(this, true, 'THE GREAT', 'LEADER'), 440, 284, 'Your sealed orders', () => this.open((close) => briefingPanel(this, game, close)));
   }
 
   /** Objects every desk has: reports, stamp, telephone, ledger and drawer. */

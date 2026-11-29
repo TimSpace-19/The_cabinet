@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DIRTY_DEALS, MANAGEMENT, ORDERS, ministryInfo, type Action, type Ministry, type OtherPlayer, type Post } from '@cabinet/shared';
 import { shortDateLabel } from '../game/calendar';
+import { briefingFor } from '../game/briefing';
 import type { Game } from '../game/game';
 import { Sheet, textWidth, wrap } from './sheet';
 
@@ -24,16 +25,22 @@ function targetButtons(s: Sheet, right: number, y: number, people: OtherPlayer[]
   return bx;
 }
 
-/** An action row: name and effect on the left, and either the whole row or minister buttons to click. */
-function actionRow(s: Sheet, g: Game, y: number, a: Action, run: (target?: string) => void, disabled = false): void {
+/**
+ * An action row: name and effect on the left, and either the whole row or minister buttons
+ * to click. An action used recently waits a few weeks ("AGAIN IN 2 WEEKS"), greyed out.
+ */
+function actionRow(s: Sheet, g: Game, y: number, a: Action, key: string, run: (target?: string) => void, disabled = false): void {
+  const wait = g.view.waits[key] ?? 0;
+  const off = disabled || wait > 0;
+  const effect = wait > 0 ? `AGAIN IN ${wait} WEEK${wait === 1 ? '' : 'S'} · ${a.effect}` : a.effect;
   if (!a.target) {
-    s.button(12, y, s.w - 24, 32, a.name, () => run(), { sub: a.effect, shady: a.shady, disabled });
+    s.button(12, y, s.w - 24, 32, a.name, () => run(), { sub: effect, shady: a.shady, disabled: off });
     return;
   }
-  s.box(12, y, s.w - 24, 32, 'paper', a.shady ? 'red' : 'ink');
-  s.text(18, y + 4, a.name, { c: a.shady ? 'red' : 'ink' });
-  s.text(18, y + 18, a.effect, { c: 'iron' });
-  targetButtons(s, s.w - 14, y + 6, g.otherMinisters, (p) => run(p.id), { shady: a.shady });
+  s.box(12, y, s.w - 24, 32, 'paper', off ? 'stone' : a.shady ? 'red' : 'ink');
+  s.text(18, y + 4, a.name, { c: off ? 'stone' : a.shady ? 'red' : 'ink' });
+  s.text(18, y + 18, effect, { c: off ? 'stone' : 'iron' });
+  if (!off) targetButtons(s, s.w - 14, y + 6, g.otherMinisters, (p) => run(p.id), { shady: a.shady });
 }
 
 // ---------------------------------------------------------------- telephone
@@ -151,7 +158,7 @@ export function managementPanel(scene: Phaser.Scene, g: Game, onClose: Close, po
     // A post's meters read that post's stats; the cast only tells TypeScript the two match.
     if (stats) y = s.meters(y, (m.meters as (x: typeof stats) => [string, string][])(stats)) + 8;
     m.actions.forEach((a, index) => {
-      actionRow(s, g, y, a, (target) => g.act({ t: 'manage', post, index, target }));
+      actionRow(s, g, y, a, `manage:${post}:${index}`, (target) => g.act({ t: 'manage', post, index, target }));
       y += 36;
     });
   }, onClose);
@@ -229,7 +236,7 @@ function dealsPage(s: Sheet, g: Game, y: number): void {
   y += 18;
   DIRTY_DEALS.forEach((d, index) => {
     const disabled = g.isLeader && d.name === 'Tip off the Great Leader';
-    actionRow(s, g, y, d, (target) => g.act({ t: 'deal', index, target }), disabled);
+    actionRow(s, g, y, d, `deal:${index}`, (target) => g.act({ t: 'deal', index, target }), disabled);
     y += 35;
   });
 }
@@ -378,4 +385,26 @@ export function capitalPanel(scene: Phaser.Scene, g: Game, onClose: Close): Shee
       y += 40;
     }
   }, onClose, true);
+}
+
+// ---------------------------------------------------------------- sealed orders (the briefing)
+
+/** Your orders: who you are, how to win, what can go wrong. Opens on your first day in an office. */
+export function briefingPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet {
+  return new Sheet(scene, 620, 314, (s) => {
+    const b = briefingFor(g.myRole);
+    s.text(12, 9, `SEALED ORDERS · ${b.title}`, { role: 'heading', c: g.isLeader ? 'goldDark' : 'ink' });
+    s.rule(26);
+    const column = (x: number, w: number, items: [string, string][]) => {
+      let y = 34;
+      for (const [head, body] of items) {
+        s.text(x, y, head, { role: 'heading', c: 'red' });
+        const t = s.text(x, y + 15, body, { wrap: w });
+        y += 15 + Math.round(t.height) + 8;
+      }
+    };
+    column(12, 290, b.left);
+    column(318, 290, b.right);
+    s.text(s.w - 12, s.h - 18, 'YOUR NAMEPLATE OPENS THIS AGAIN', { c: 'stone', align: 'right' });
+  }, onClose, g.isLeader);
 }

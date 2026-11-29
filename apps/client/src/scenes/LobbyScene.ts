@@ -18,7 +18,7 @@ import { wrap } from '../ui/sheet';
  * members, the draw) and 146-C for your official portrait.
  */
 
-type Screen = 'apply' | 'room' | 'portrait';
+type Screen = 'apply' | 'room' | 'portrait' | 'rules';
 type Field = 'name' | 'code' | 'nation' | null;
 
 const FORM_X = 40, FORM_Y = 14, FORM_W = 400, FORM_H = 322;
@@ -247,6 +247,7 @@ export class LobbyScene extends Phaser.Scene {
     this.layer.add(this.add.image(FORM_X, FORM_Y, 'lobby-form').setOrigin(0));
     if (this.screen === 'apply') this.applyForm();
     else if (this.screen === 'portrait') this.portraitForm();
+    else if (this.screen === 'rules') this.rulesForm();
     else this.roomForm();
     if (this.toastText) {
       const t = label(this, { x: VIEW_W / 2, y: VIEW_H - 16, s: this.toastText, c: 'paper', align: 'center' });
@@ -284,6 +285,27 @@ export class LobbyScene extends Phaser.Scene {
     const joining = this.code.length === CODE_LENGTH;
     this.stampArt();
     this.tag(196, 46, this.busy ? 'PLEASE WAIT...' : joining ? `JOIN CABINET\n${this.code}` : 'FOUND A NEW\nCABINET', this.busy ? null : () => this.submitApplication(), 'red');
+    this.tag(250, 28, 'HOW TO PLAY', () => { this.screen = 'rules'; this.field = null; this.render(); });
+  }
+
+  /** Form 146-0: the whole game on one page, for new players. */
+  private rulesForm(): void {
+    this.header('FORM 146-0', 'RULES OF THE STATE');
+    const rules: [string, string][] = [
+      ['THE CABINET', '3-5 friends: one Great Leader, the rest run ministries. Talk on Discord, plot on the phone.'],
+      ['THE GOAL', 'Score = your secret ledger + 50 for every week you rule. Get rich, or take the throne.'],
+      ['THE COUP', "Invite ministers, count down 6 weeks, beat the Leader's defence. They may join, refuse, pretend or report you."],
+      ['THE DANGER', 'Shady deals leave traces: audits mean the labour camp. Too much suspicion and you are purged.'],
+      ['THE TIME', 'A week every 5 seconds. Stamp reports before they expire. The era lasts 3, 6 or 10 years.'],
+    ];
+    let y = 52;
+    for (const [head, body] of rules) {
+      this.text({ x: 52, y, s: head, role: 'heading', c: 'red' });
+      const t = this.text({ x: 52, y: y + 13, s: wrap(body, 376) });
+      y += 13 + Math.round(t.height) + 3;
+    }
+    this.stampArt();
+    this.tag(196, 46, 'BACK TO THE\nAPPLICATION', () => { this.screen = net.room ? 'room' : 'apply'; this.render(); }, 'red');
   }
 
   private roomForm(): void {
