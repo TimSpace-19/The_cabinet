@@ -116,28 +116,6 @@ export function wallChart(scene: Phaser.Scene, leader: boolean): Phaser.GameObje
   ]);
 }
 
-export function windowView(scene: Phaser.Scene, leader: boolean): Phaser.GameObjects.Container {
-  const ox = leader ? 16 : 0;
-  return make(scene, 'window', 96 + ox * 2, 100, (p) => {
-    p.panel(ox, 0, 96, 100, 'charcoal');
-    p.rect(ox + 5, 5, 86, 90, 'steel').dither(ox + 5, 5, 86, 30, 'iron').hatch(ox + 5, 35, 86, 15, 'iron', 3);
-    p.disc(ox + 66, 22, 7, 'paper').disc(ox + 68, 20, 5, 'paperShade');
-    for (const [sx, sy] of [[ox + 16, 14], [ox + 38, 30], [ox + 82, 48], [ox + 12, 60], [ox + 54, 12]] as const) p.px(sx, sy, 'paper');
-    // Rooftops of the capital under the night sky.
-    p.rect(ox + 5, 74, 86, 21, 'charcoal').rect(ox + 14, 66, 16, 8, 'charcoal').rect(ox + 50, 62, 12, 12, 'charcoal').rect(ox + 54, 56, 4, 6, 'charcoal');
-    for (const [wx, wy] of [[ox + 18, 70], [ox + 24, 80], [ox + 56, 68], [ox + 70, 82]] as const) p.px(wx, wy, 'gold');
-    for (const bx of [26, 48, 70]) p.rect(ox + bx, 5, 3, 90, 'ink').px(ox + bx, 5, 'iron');
-    p.rect(ox + 5, 48, 86, 2, 'ink');
-    if (leader) {
-      for (const cx of [0, 104]) {
-        p.panel(cx, -0, 24, 100, 'velvet');
-        for (let fx = cx + 6; fx < cx + 22; fx += 6) p.rect(fx, 2, 1, 96, 'ink');
-        p.panel(cx - 1, 58, 26, 5, 'gold');
-      }
-    }
-  });
-}
-
 // ---------------------------------------------------------------- desk, shared
 
 export function reportStack(scene: Phaser.Scene, leader: boolean): Phaser.GameObjects.Container {

@@ -25,6 +25,10 @@ export class Game {
   private toastListeners = new Set<(message: string) => void>();
   /** The single-player world (only for ?desk). */
   private local?: World;
+  /** Development only: stops the single-player clock so a test screen holds still. */
+  frozen = false;
+  /** Development only: a test screen can force the time of day in the window. */
+  devPhase: 'dawn' | 'day' | 'dusk' | 'night' | null = null;
 
   // ------------------------------------------------------------ events
 
@@ -89,6 +93,7 @@ export class Game {
       },
     };
     setInterval(() => {
+      if (this.frozen) return;
       world.tick();
       botsAct(world);
       this.setView(world.viewFor('you'));
@@ -105,6 +110,11 @@ export class Game {
     if (!holder) return;
     [holder.role, me.role] = [me.role, role];
     this.setView(w.viewFor('you'));
+  }
+
+  /** Development only: the single-player world, for test screens. */
+  get devWorld(): World | undefined {
+    return this.local;
   }
 
   act(a: GameAction): void {

@@ -10,6 +10,10 @@ import { game, type Role } from '../game/game';
 import type { PixelText } from '../ui/pixelText';
 import { capitalPanel, drawerPanel, managementPanel, phonePanel, statsPanel } from '../ui/panels';
 import { ReportView } from '../ui/ReportView';
+import { LivingDesk } from './living';
+import { seenNews, showNewspaper } from '../ui/newspaper';
+import { nextSoundLevel, preload, soundLabel } from '../ui/sound';
+import { paintWindow } from '../art/window';
 import { wrap } from '../ui/sheet';
 
 const HUD_H = 22;
@@ -51,8 +55,10 @@ export class DeskScene extends Phaser.Scene {
   private holiday?: Phaser.GameObjects.Container;
   private results?: Phaser.GameObjects.Container;
   /** Live parts of desk objects, updated after every change. */
-  private live: { reports?: Phaser.GameObjects.Container; reportBadge?: Phaser.GameObjects.Container; timer?: Phaser.GameObjects.Container; phoneBadge?: Phaser.GameObjects.Container; seal?: Phaser.GameObjects.Container } = {};
+  private live: { phone?: Phaser.GameObjects.Container; reports?: Phaser.GameObjects.Container; reportBadge?: Phaser.GameObjects.Container; timer?: Phaser.GameObjects.Container; phoneBadge?: Phaser.GameObjects.Container; seal?: Phaser.GameObjects.Container } = {};
   private refreshQueued = false;
+  private window?: Phaser.GameObjects.Container;
+  private living?: LivingDesk;
 
   /** True when the desk belongs to a room game (the development keys are off then). */
   private online = false;
@@ -82,6 +88,7 @@ export class DeskScene extends Phaser.Scene {
     if (leader) this.buildLeaderDesk();
     else this.buildMinisterDesk(this.view as Ministry);
 
+    this.living = new LivingDesk(this, g, this.window!.list[0] as Phaser.GameObjects.Image, { x: this.window!.x, y: this.window!.y }, this.live.phone);
     this.add.image(0, 0, 'vignette').setOrigin(0);
     this.buildHud(leader);
     this.tooltip = this.add.container(0, 0).setDepth(100).setVisible(false);
@@ -109,7 +116,7 @@ export class DeskScene extends Phaser.Scene {
     this.place(O.poster(this), 50, 30, 'Propaganda poster', () => this.toast('Applause is mandatory. And voluntary.'));
     this.place(O.wallChart(this, false), 172, 32, 'State of the nation', () => this.open((close) => statsPanel(this, game, close)));
     this.place(O.portrait(this, game.leaderLook), 286, 26, `Portrait of the Great Leader ${game.leaderName}`, () => this.toast(`Official mood of the people: ${game.view.official.mood}% delighted`));
-    this.place(O.windowView(this, false), 494, 30, 'Window', () => this.toast('The capital sleeps. Or pretends to.'));
+    this.window = this.place(this.makeWindow(false), 494, 30, 'Window', () => this.toast('The capital sleeps. Or pretends to.'));
     this.buildSharedDesk(false);
     const manage = (p: Post) => () => this.open((close) => managementPanel(this, game, close, p));
     const posts = MINISTRY_POSTS[ministry];
@@ -130,7 +137,7 @@ export class DeskScene extends Phaser.Scene {
     this.place(O.medalBoard(this), 48, 30, 'Medal board', () => this.toast('Medal 41 is being made: for wearing 40 medals'));
     this.place(O.wallChart(this, true), 172, 32, 'State of the nation', () => this.open((close) => statsPanel(this, game, close)));
     this.place(O.mirror(this, game.leaderLook), 286, 24, 'Mirror', () => game.act({ t: 'mirror' }));
-    this.place(O.windowView(this, true), 478, 30, 'Window', () => this.toast('The people wave. They were told to.'));
+    this.window = this.place(this.makeWindow(true), 478, 30, 'Window', () => this.toast('The people wave. They were told to.'));
     this.buildSharedDesk(true);
     this.place(O.decreeBook(this), 226, 160, 'Decree book', () => this.toast('Decrees come in a later update'));
     const capital = () => this.open((close) => capitalPanel(this, game, close));
@@ -146,9 +153,8 @@ export class DeskScene extends Phaser.Scene {
     this.live.reportBadge = O.badge(this, 0).setPosition(132, 158);
     this.live.timer = O.timerPlate(this, ' ').setPosition(30, 312);
     this.place(O.stampAndPad(this, leader), 168, 270, 'Stamp', reports);
-    this.place(O.telephone(this, leader), 482, 182, 'Telephone', () => this.open((close) => phonePanel(this, game, close)));
+    this.live.phone = this.place(O.telephone(this, leader), 482, 182, 'Telephone', () => this.open((close) => phonePanel(this, game, close)));
     this.live.phoneBadge = O.badge(this, 0).setPosition(584, 176);
-    if (!leader) this.paintCoffeeRing();
     this.place(O.drawer(this), 260, 347, 'Secret drawer', () => this.open((close) => drawerPanel(this, game, close)));
     this.place(O.ledger(this), 286, 328, 'Secret ledger', () => this.open((close) => drawerPanel(this, game, close, 2)));
   }
@@ -235,6 +241,11 @@ export class DeskScene extends Phaser.Scene {
     this.refreshHud();
 
     const v = g.view;
+    this.living?.update(v);
+    if (v.news && v.news.id > seenNews()) {
+      this.overlay?.close();
+      showNewspaper(this, g, v.news);
+    }
     const top = v.reports[0];
     setLabel(this.live.reports, 1, top ? `REPORT ${top.number}` : 'NO REPORTS');
     setBadge(this.live.reportBadge, v.reports.length);
@@ -338,6 +349,10 @@ export class DeskScene extends Phaser.Scene {
     this.weekText = this.add.existing(O.label(this, { x: VIEW_W - 8, y: 6, s: ' ', c: leader ? 'gold' : 'paperShade', align: 'right' }));
     this.coupText = this.add.existing(O.label(this, { x: 6, y: VIEW_H - 12, s: ' ', c: 'red' }));
     if (!this.online) this.add.existing(O.label(this, { x: VIEW_W - 6, y: VIEW_H - 12, s: '1-4 MINISTRY  L LEADER', c: leader ? 'goldDark' : 'stone', align: 'right' }));
+    // One sound setting: 100%, 50%, off. Sounds load after the first click (browser rule).
+    const sound = this.add.existing(O.label(this, { x: 150, y: VIEW_H - 12, s: soundLabel(), c: leader ? 'goldDark' : 'stone' }));
+    sound.setInteractive({ useHandCursor: true }).on('pointerdown', () => sound.setText(nextSoundLevel()));
+    this.input.once('pointerdown', () => preload());
     if (game.isHost()) {
       const pause = this.add.existing(O.label(this, { x: 392, y: VIEW_H - 12, s: 'PAUSE', c: leader ? 'goldDark' : 'stone' }));
       pause.setInteractive({ useHandCursor: true }).on('pointerdown', () => game.act({ t: 'pause', on: true }));
@@ -354,6 +369,15 @@ export class DeskScene extends Phaser.Scene {
     this.weekText.x = Math.round(VIEW_W - 8 - this.weekText.width);
     const weeks = g.coupWeeks;
     this.coupText.setText(weeks != null ? `COUP IN ${weeks} WEEK${weeks === 1 ? '' : 'S'}` : ' ');
+  }
+
+  /** The window object: its first image is swapped as the day, weather and square change. */
+  private makeWindow(leader: boolean): Phaser.GameObjects.Container {
+    const v = game.view;
+    const key = paintWindow(this, leader, { phase: 'night', weather: 'clear', frame: 0, ...v.square, statue: game.leaderLook });
+    const c = this.add.container(0, 0, [this.add.image(0, 0, key).setOrigin(0)]);
+    c.setSize(leader ? 128 : 96, 100);
+    return c;
   }
 
   // ------------------------------------------------------------ static background
@@ -388,10 +412,6 @@ export class DeskScene extends Phaser.Scene {
     if (!this.textures.exists('vignette')) paintTexture(this, 'vignette', VIEW_W, VIEW_H, (p) => p.vignette(VIEW_W, VIEW_H, 'ink'));
   }
 
-  private paintCoffeeRing(): void {
-    paintTexture(this, 'coffee-ring', 34, 22, (p) => p.ring(17, 11, 16, 10, 'deskDark', 2));
-    this.add.image(400, 302, 'coffee-ring').setOrigin(0);
-  }
 }
 
 /** Replaces the text of a container's label, keeping it centred on `cx` if given. */

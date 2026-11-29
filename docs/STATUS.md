@@ -111,7 +111,46 @@ doubles it; score = ledger + 50 per week as Leader. Also new: a bribe hands the 
 minister bribed; "Smear" raises the target's suspicion; the police tap one minister and
 hear their private lines and parties (speakers sometimes hear a click).
 
-Next: milestone 6 (the living desk and sound). Ask before starting.
+## Milestone 6, the living desk and sound (done 29 Nov)
+
+What was built:
+- `src/art/window.ts`: the window scene (dawn, day, dusk, night; rain, snow; the square with
+  the Leader's statue, bread queue, parade, tanks), painted once per state and cached.
+- `src/scenes/living.ts` (`LivingDesk`): keeps the window current (a day per game month,
+  gliding between weeks), gold pen and cigar box (ledger 1,000 / 3,000), lamp flicker and a
+  watcher's shadow (suspicion 60%+), coffee cup that ripples during your coup countdown,
+  papers spilling (traces 4+ / 7+), new reports sliding onto the stack, phone rattling and
+  ringing, a click when a tapped line crackles.
+- The world keeps the latest front page (`news`: coup or failed plot); `src/ui/newspaper.ts`
+  spins "THE DAILY TRUTH" onto every desk once (remembered per tab), with the face of the
+  player concerned (crossed out after a failed plot).
+- Reports type out letter by letter the first time they are opened.
+- `src/ui/sound.ts`: recorded CC0 sounds from BigSoundBank in `public/sounds` (sources in
+  `public/sounds/SOURCES.md`; downloaded with the user's OK): stamp, typewriter, phone ring,
+  line click, paper, siren (coups), bugle (new Leader). One setting in the bottom bar:
+  SOUND 100% / 50% / OFF, kept per browser.
+- Test screen `?living`: the desk with keys for time, month, square, riches, suspicion,
+  coup, traces, and a 3x window preview (V).
+- Square facts are public in every view (`square`), even when the numbers behind them are
+  classified.
+
+Next: milestone 7, playtest with friends (hosting for online play is decided there). Ask
+before starting.
+
+Agreed with the user (29 Nov):
+- Window: dawn, day, dusk and night, **one full day per game month** (about 22 s); seasons
+  and weather from the calendar; the square shows the Leader's statue, bread queues (high
+  inflation), parades (high parade readiness) and tanks (divisions in the capital, after a
+  coup).
+- Desk reacts: gold pen and cigar box when rich, flickering lamp and a shadow at the window
+  under high suspicion, rippling coffee during your coup countdown, papers spilling with
+  many traces. A "COUP!" newspaper splash for everyone; portraits and statue change.
+- Small animations: phone shakes with unread messages, new reports slide in, report text
+  types out the first time.
+- Sound: **free recorded CC0 sounds** (ask the user before each download, naming file,
+  source and size), mute and volume. **Music: stings only** (anthem sting for a new Leader,
+  a coup sting), no background loop.
+- Visuals get a test screen with controls before they are final.
 
 ## Setup on the Windows PC (28 Nov 2026)
 

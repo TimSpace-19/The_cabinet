@@ -27,3 +27,12 @@ export function shortDateLabel(week: number): string {
 export function weeksInEra(years: number): number {
   return years * 52;
 }
+
+/** Month of the year (0 = January) for a game week. */
+export function monthOf(week: number): number {
+  const dayOfYear = (START_DAY + week * 7) % DAYS_PER_YEAR;
+  return Math.min(11, Math.floor(dayOfYear / DAYS_PER_MONTH));
+}
+
+/** Game weeks in one month (a full day and night passes in the window each month). */
+export const WEEKS_PER_MONTH = 52 / 12;

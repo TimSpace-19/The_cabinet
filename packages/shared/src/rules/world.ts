@@ -3,7 +3,7 @@ import { MINISTRY_POSTS, type EraYears, type Ministry, type Post, type Role } fr
 import { DIRTY_DEALS, MANAGEMENT, ORDERS, type Order } from './actions';
 import { REPORTS, ministryInfo } from './content';
 import type {
-  Answer, ChatMessage, CoupView, GameAction, LedgerEntry, LineView, MinistryStats, PlayerView, Report, SeenAnswer,
+  Answer, ChatMessage, CoupView, GameAction, LedgerEntry, LineView, MinistryStats, News, PlayerView, Report, SeenAnswer,
 } from './view';
 
 /**
@@ -84,6 +84,9 @@ export class World {
   };
   capital = 5;
   oathWeeks = 0;
+  /** Week of the last successful coup (tanks stay on the square for a while). */
+  lastCoupWeek = -1;
+  news: News | null = null;
   /** Week each Leader order was last given (for the paranoia tax). */
   lastOrder: Record<string, number> = {};
   lines: Line[] = [];
@@ -484,6 +487,8 @@ export class World {
       this.lastOrder = {};
       this.oathWeeks = 0;
       this.ministries.propaganda.election += 40;
+      this.lastCoupWeek = this.week;
+      this.news = { id: (this.news?.id ?? 0) + 1, kind: 'coup', headline: `${plotter.name} IS THE NEW GREAT LEADER`, about: plotter.id };
       for (const c of this.coups.filter((x) => x.instigator === plotter.id)) this.dropCoup(c);
       this.notice('all', `Coup! ${plotter.name} is the new Great Leader. ${old.name} now runs ${ministryInfo(old.role as Ministry).name}. Election result: ${this.ministries.propaganda.election}%.`);
       this.secrets.push(`${plotter.name}'s coup succeeded: ${strength + mood} against ${defence}.`);
@@ -496,6 +501,7 @@ export class World {
       this.suspect(t, -20);
     }
     for (const p of [plotter, ...joiners]) this.sendToCamp(p, `The coup failed. ${why}`, 8);
+    this.news = { id: (this.news?.id ?? 0) + 1, kind: 'failed', headline: `PLOT AGAINST ${old?.name ?? 'THE LEADER'} CRUSHED`, about: plotter.id };
     this.notice('all', `A coup against ${old?.name ?? 'the Leader'} has failed. ${[plotter, ...joiners].map((p) => p.name).join(', ')} leave for the labour camp.`);
   }
 
@@ -583,6 +589,13 @@ export class World {
       favours: me.favours,
       files: [...me.files],
       tapping: me.tapping,
+      square: {
+        queue: this.ministries.treasury.inflation >= 15,
+        parade: this.ministries.army.parade >= 80,
+        tanks: this.ministries.army.divisions >= 2 || (this.lastCoupWeek >= 0 && this.week - this.lastCoupWeek < 8),
+      },
+      lastCoupWeek: this.lastCoupWeek,
+      news: this.news,
       official: { ...this.ministries.propaganda },
       ministries,
       sees,

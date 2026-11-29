@@ -6,6 +6,7 @@ import { hex, type Colour } from '../art/palette';
 import { ministryInfo, type Report } from '@cabinet/shared';
 import type { Game } from '../game/game';
 import { wrap } from './sheet';
+import { play } from './sound';
 
 /**
  * Reports in style C: the top report rises from the stack onto the desk, and one rubber
@@ -18,6 +19,8 @@ const PAPER_W = 290, PAPER_H = 292, PAPER_X = 34, PAPER_Y = 40;
 const STACK_X = 30, STACK_Y = 166;
 const STAMP_COLOURS: Colour[] = ['olive', 'steel', 'red'];
 const BOX_Y = PAPER_H - 52;
+/** Reports already read once (they no longer type out). */
+const typed = new Set<number>();
 
 export class ReportView {
   private readonly root: Phaser.GameObjects.Container;
@@ -91,6 +94,21 @@ export class ReportView {
       const to = this.g.isLeader ? 'the Great Leader' : ministryInfo(this.g.myMinistry).title;
       const meta = add(12, 36, wrap(`${this.g.view.nation}\nFrom: ${r.from}\nTo: ${to}`, PAPER_W - 24), 'iron');
       const body = add(12, Math.round(36 + meta.height + 4), wrap(r.body, PAPER_W - 24));
+      // The first time a report is read, its text comes off the typewriter letter by letter.
+      if (!typed.has(r.id)) {
+        typed.add(r.id);
+        const full = wrap(r.body, PAPER_W - 24);
+        let n = 0;
+        play('typewriter');
+        body.setText(' ');
+        const timer = this.scene.time.addEvent({
+          delay: 14, repeat: full.length - 1, callback: () => {
+            if (!body.active) return timer.remove();
+            n++;
+            body.setText(full.slice(0, n) || ' ');
+          },
+        });
+      }
       if (r.note) add(12, Math.round(body.y + body.height + 10), wrap(r.note, PAPER_W - 24), 'plum');
       paper.add(this.scene.add.image(12, BOX_Y, 'stamp-box').setOrigin(0));
       add(PAPER_W / 2, BOX_Y + 15, 'DECISION', 'paperShade', { role: 'heading', align: 'center' });
@@ -177,6 +195,7 @@ export class ReportView {
           y: my - 98, duration: 70, ease: 'Quad.in',
           onComplete: () => {
             this.scene.cameras.main.shake(90, 0.006);
+            play('stamp');
             this.inkMark(paper, choice.label, mx - PAPER_X, my - PAPER_Y);
           },
         },
@@ -186,6 +205,7 @@ export class ReportView {
     });
     this.scene.time.delayedCall(700, () => {
       this.g.stamp(r, i);
+      play('paper');
       this.scene.tweens.add({
         targets: paper, x: -PAPER_W - 10, angle: -6, duration: 260, ease: 'Quad.in',
         onComplete: () => {

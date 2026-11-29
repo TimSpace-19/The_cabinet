@@ -76,6 +76,14 @@ export interface MinistryStats {
   propaganda: { mood: number; election: number; headline: string };
 }
 
+export interface News {
+  id: number;
+  kind: 'coup' | 'failed';
+  headline: string;
+  /** The player the story is about: the new Leader, or the failed plotter. */
+  about: string;
+}
+
 export interface FinalScore {
   id: string;
   name: string;
@@ -107,6 +115,12 @@ export interface PlayerView {
   /** Player id the Secret Police is listening to, if that is you. */
   tapping: string | null;
 
+  /** What anyone can see from a window: the square is public, the numbers behind it are not. */
+  square: { queue: boolean; parade: boolean; tanks: boolean };
+  /** The week the last successful coup happened (-1: none yet). */
+  lastCoupWeek: number;
+  /** The latest front page: every player sees it once, as a newspaper on the desk. */
+  news: News | null;
   /** The figures everyone is told. */
   official: MinistryStats['propaganda'];
   /** The real figures of your own posts (and most of them for the Leader). */
