@@ -293,7 +293,7 @@ export class LobbyScene extends Phaser.Scene {
     this.header('FORM 146-0', 'RULES OF THE STATE');
     const rules: [string, string][] = [
       ['THE CABINET', '3-5 friends: one Great Leader, the rest run ministries. Talk on Discord, plot on the phone.'],
-      ['THE GOAL', 'Score = your secret ledger + 50 for every week you rule. Get rich, or take the throne.'],
+      ['THE GOAL', 'Score = your Swiss account + 50 for every week you rule. Get rich, or take the throne.'],
       ['THE COUP', "Invite ministers, count down 6 weeks. If it works, the joiners loot the fallen Leader. One pretender ruins it."],
       ['THE DANGER', 'Shady deals leave traces: audits mean the labour camp. Too much suspicion and you are purged.'],
       ['THE TIME', 'A week every 5 seconds. Stamp reports before they expire. The era lasts 3, 6 or 10 years.'],

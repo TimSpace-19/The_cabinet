@@ -184,7 +184,7 @@ export function nameplate(scene: Phaser.Scene, leader: boolean, small: string, b
 export function ledger(scene: Phaser.Scene): Phaser.GameObjects.Container {
   return make(scene, 'ledger', 70, 20, (p) => {
     p.panel(0, 0, 70, 20, 'velvet').rect(60, 1, 3, 18, 'red').px(61, 19, 'red');
-  }, [{ x: 31, y: 5, s: 'LEDGER', c: 'paper', align: 'center' }]);
+  }, [{ x: 31, y: 5, s: 'SWISS', c: 'paper', align: 'center' }]);
 }
 
 export function drawer(scene: Phaser.Scene): Phaser.GameObjects.Container {

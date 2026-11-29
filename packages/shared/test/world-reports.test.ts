@@ -75,11 +75,11 @@ test('a shared card about your own post is not drawn for you', () => {
 
 const deskPool = (d: Desk) => deskCards(d).map((c) => c.id);
 
-test('money in adds to the ledger and leaves a trace', () => {
+test('money in adds to the cash and leaves a trace', () => {
   const w = world();
   stampWith(w, 'p0', { money: 90 });
   const p = w.player('p0')!;
-  assert.equal(p.ledger, 90);
+  assert.equal(p.cash, 90);
   assert.equal(p.traces, 1);
 });
 
@@ -225,9 +225,9 @@ test('a share pays the sender', () => {
   const r = t.reports.find((x) => x.card === 'treasury.boots')!;
   const pad = cardById('treasury.boots').choices.findIndex((c) => c.effects.share);
   w.act('p2', { t: 'stamp', reportId: r.id, choice: pad });
-  assert.equal(w.player('p0')!.ledger, cardById('treasury.boots').choices[pad].effects.share);
+  assert.equal(w.player('p0')!.cash, cardById('treasury.boots').choices[pad].effects.share);
   assert.equal(w.player('p0')!.traces, 1);
-  assert.ok(t.ledger > 0);
+  assert.ok(t.cash > 0);
 });
 
 test('sending to your own merged desk reaches nobody, the rest still happens', () => {

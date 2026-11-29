@@ -26,7 +26,7 @@ export interface Management<P extends Post> {
   actions: Action[];
 }
 
-const thin = 'Your ledger is too thin';
+const thin = 'Not enough cash in the safe. Bring some home from Zurich';
 
 export const MANAGEMENT: { [P in Post]: Management<P> } = {
   army: {
@@ -45,16 +45,16 @@ export const MANAGEMENT: { [P in Post]: Management<P> } = {
         },
       },
       {
-        name: 'Pay the officers yourself', effect: '-100 from your ledger · loyalty +8', shady: false,
+        name: 'Pay the officers yourself', effect: '-100 cash · loyalty +8', shady: false,
         run: (w, me) => {
-          if (me.ledger < 100) return w.refuse(thin);
+          if (me.cash < 100) return w.refuse(thin);
           w.money(me, -100, 'officers\' "bonus"');
           w.ministries.army.loyalty = Math.min(100, w.ministries.army.loyalty + 8);
           return 'The officers salute a little more warmly';
         },
       },
       {
-        name: 'Sell a tank for scrap', wait: 3, effect: '+80 to your ledger · a trace is left', shady: true,
+        name: 'Sell a tank for scrap', wait: 3, effect: '+80 cash · a trace is left', shady: true,
         run: (w, me) => {
           const m = w.ministries.army;
           m.tanks--;
@@ -98,7 +98,7 @@ export const MANAGEMENT: { [P in Post]: Management<P> } = {
         },
       },
       {
-        name: 'Lose a file for a fee', wait: 3, effect: '+120 to your ledger · a trace is left', shady: true,
+        name: 'Lose a file for a fee', wait: 3, effect: '+120 cash · a trace is left', shady: true,
         run: (w, me) => {
           const m = w.ministries.police;
           if (m.files < 1) return w.refuse('No files left to lose');
@@ -123,7 +123,7 @@ export const MANAGEMENT: { [P in Post]: Management<P> } = {
   treasury: {
     title: 'TREASURY MANAGEMENT',
     hint: 'Money buys loyalty, tanks and silence. Everyone wants some of yours.',
-    meters: (m) => [['BUDGET', m.budget.toLocaleString('en')], ['INFLATION', `${m.inflation}%`], ['PRINTED', String(m.printed)]],
+    meters: (m) => [['BUDGET', m.budget.toLocaleString('en')], ['INFLATION', `${m.inflation}%`], ['PRINTED', String(m.printed)], ['LEAKS', `${m.leak}/WK`]],
     actions: [
       {
         name: 'Print money', wait: 2, effect: 'Budget +1,000 · inflation +4%', shady: false,
@@ -136,7 +136,7 @@ export const MANAGEMENT: { [P in Post]: Management<P> } = {
         },
       },
       {
-        name: 'Skim the budget', wait: 3, effect: '+200 to your ledger · two traces', shady: true,
+        name: 'Skim the budget', wait: 3, effect: '+200 cash · two traces', shady: true,
         run: (w, me) => {
           w.ministries.treasury.budget -= 200;
           w.money(me, 200, 'budget "rounding"');
@@ -157,7 +157,7 @@ export const MANAGEMENT: { [P in Post]: Management<P> } = {
       {
         name: 'Cook the books', effect: '-50 · traces -2 (less if repeated)', shady: true,
         run: (w, me) => {
-          if (me.ledger < 50) return w.refuse(thin);
+          if (me.cash < 50) return w.refuse(thin);
           w.money(me, -50, "accountant's fee");
           const clean = w.fading(me, 'clean:books', 2);
           w.trace(me, -clean);
@@ -201,7 +201,7 @@ export const MANAGEMENT: { [P in Post]: Management<P> } = {
         },
       },
       {
-        name: 'Publish a paid article', wait: 3, effect: '+150 to your ledger · a trace is left', shady: true,
+        name: 'Publish a paid article', wait: 3, effect: '+150 cash · a trace is left', shady: true,
         run: (w, me) => {
           w.money(me, 150, 'paid article');
           w.trace(me, 1);
@@ -224,7 +224,7 @@ export const DIRTY_DEALS: Action[] = [
   {
     name: 'Bribe a minister', wait: 2, effect: '-150 · more likely to join your coup', shady: true, target: true,
     run: (w, me, t) => {
-      if (me.ledger < 150) return w.refuse(thin);
+      if (me.cash < 150) return w.refuse(thin);
       w.money(me, -150, `envelope for ${t!.name}`);
       w.money(t!, 150, `envelope from ${me.name}`);
       me.favours[t!.id] = 'owes';
@@ -264,22 +264,11 @@ export const DIRTY_DEALS: Action[] = [
   {
     name: 'Hide your traces', wait: 2, effect: '-100 · traces -2 (less if repeated)', shady: false,
     run: (w, me) => {
-      if (me.ledger < 100) return w.refuse(thin);
+      if (me.cash < 100) return w.refuse(thin);
       w.money(me, -100, 'shredder rental');
       const clean = w.fading(me, 'clean:shred', 2);
       w.trace(me, -clean);
       return clean ? `The shredder works overtime. Traces -${clean}` : "The shredder is jammed with last week's papers";
-    },
-  },
-  {
-    name: 'Move money abroad', effect: 'Moves your money at home · -10% fee · safe from the camp', shady: false,
-    run: (w, me) => {
-      const home = w.home(me);
-      if (home <= 0) return w.refuse('No money at home to move');
-      const fee = Math.round(home * 0.1);
-      w.money(me, -fee, 'transfer fee');
-      me.abroad = me.ledger;
-      return `${home - fee} now live in a quiet mountain bank`;
     },
   },
 ];
@@ -297,5 +286,6 @@ export const ORDERS: Order[] = [
   { name: 'AUDIT A MINISTER', cost: 2, effect: '4+ traces: camp, you take a third', target: true },
   { name: 'RESHUFFLE', cost: 5, effect: 'Two ministers swap ministries', target: true },
   { name: 'PURGE', cost: 9, effect: 'Camp: 1 or 2 months (+3)', target: true },
+  { name: 'FREEZE AN ACCOUNT', cost: 6, effect: '3+ traces: you take 20% of their Swiss money', target: true },
   { name: 'LOYALTY OATH', cost: 3, effect: 'Your defence +2 for 8 weeks', target: false },
 ];

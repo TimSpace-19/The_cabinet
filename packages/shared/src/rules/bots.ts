@@ -38,12 +38,18 @@ export function botsAct(w: World, rnd: () => number = Math.random): void {
     // The latest decrees: mostly applause, some grumbling.
     if (w.canReact(bot) && chance(0.3)) w.act(bot.id, { t: 'react', applaud: chance(0.75) });
 
+    // Money: send cash to Zurich now and then, and change the skim once in a while.
+    if (bot.cash >= 250 && chance(0.1)) w.act(bot.id, { t: 'wire', to: 'swiss' });
+    if (chance(0.02)) w.act(bot.id, { t: 'skim', level: rnd() < 0.5 ? 0 : rnd() < 0.7 ? 1 : 2 });
+
     if (bot.role === 'leader') {
       // The bot Leader distrusts the most suspicious minister.
       const worst = [...others].sort((a, b) => b.suspicion - a.suspicion)[0];
       const purge = ORDERS.find((o) => o.name === 'PURGE')!;
       const audit = ORDERS.find((o) => o.name === 'AUDIT A MINISTER')!;
+      const freeze = ORDERS.find((o) => o.name === 'FREEZE AN ACCOUNT')!;
       if (worst && worst.suspicion > 70 && w.capital >= w.orderCost(purge) && chance(0.3)) w.act(bot.id, { t: 'order', name: purge.name, target: worst.id });
+      else if (worst && worst.traces >= 3 && w.capital >= w.orderCost(freeze) + 4 && chance(0.04)) w.act(bot.id, { t: 'order', name: freeze.name, target: worst.id });
       else if (worst && w.capital >= w.orderCost(audit) + 4 && chance(0.08)) w.act(bot.id, { t: 'order', name: audit.name, target: worst.id });
       continue;
     }

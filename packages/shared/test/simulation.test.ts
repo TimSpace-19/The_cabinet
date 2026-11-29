@@ -27,7 +27,7 @@ for (const roles of TABLES) {
     for (const p of w.players) {
       const most = Math.max(...Object.values(p.seen));
       assert.ok(most <= 2, `${p.name} saw a card ${most} times`);
-      assert.ok(p.ledger < 20000, `${p.name} ledger ${p.ledger}`);
+      assert.ok(p.cash + p.swiss < 20000, `${p.name} money ${p.cash + p.swiss}`);
       assert.ok(p.backing >= -2 && p.backing <= 2);
     }
     assert.ok(w.guard >= 0 && w.guard <= 2);

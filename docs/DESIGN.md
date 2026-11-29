@@ -10,8 +10,12 @@ of Beholder, without copying either.
 - One player rules as the **Great Leader**; the others are **ministers**.
 - Ministers plot **coups**. A successful coup makes the instigator the new Leader; the old
   Leader becomes a minister and can plot their way back.
-- Everyone keeps a **secret bank account** (the ledger), filled through corruption.
-- **Final score = ledger + days as Leader × a fixed amount.** Power and money compete:
+- Everyone has **two pots**: **cash in the safe** at home (all earnings land here, all
+  spending comes from here) and a **Swiss bank account** (safe from the camp; only a quarter
+  is lost when a Leader's palace is looted). Wires take a week either way; sending to Zurich
+  costs 10%. A weekly **skim** (OFF / QUIET / GREEDY) pays straight into the Swiss account.
+- **Final score = Swiss account (minus any debt at home) + weeks as Leader × a fixed amount.**
+  Cash left in the safe counts for nothing. Power and money compete:
   money is also what you spend to buy support for a coup.
 
 ## Lobby
@@ -71,8 +75,8 @@ Everything is an object; there are no classic menus.
 - **Telephone:** in-game chat: the cabinet line (public), private lines, conspiracy groups.
   Voice runs outside the game on Discord.
 - **Ministry object:** that ministry's management panel.
-- **Drawer and ledger:** coup plan, dirty deals (bribe, blackmail, rumours, betraying the
-  plotters, hiding traces, moving money abroad), ledger history.
+- **Drawer and Swiss account:** coup plan, dirty deals (bribe, blackmail, rumours, betraying
+  the plotters, hiding traces), and the Swiss account statement (wires, skim, history).
 - **Wall chart "State of the Nation":** every number in one place: official figures,
   real figures (classified unless your post may see them), you, the cabinet, the coup.
 - **Portrait of the Leader** on the wall: the current Leader's face.
@@ -83,8 +87,11 @@ the golden decree book, a golden phone and the **political capital** seal.
 ## Corruption and risk
 
 - Shady actions bring money or power but leave **traces of corruption**. An audit that finds
-  enough traces sends you to the labour camp and confiscates a third of your ledger
-  (unless it was moved abroad).
+  enough traces sends you to the labour camp and confiscates a third of the cash in your
+  safe (the Swiss account is safe). With 3+ traces the Leader can FREEZE your Swiss account:
+  20% goes to the Leader and no wires for 12 weeks.
+- Big wires (200+) show up in the Treasury's bank report without a name; a police tap on the
+  sender reveals who.
 - The **Leader's suspicion of you** rises with suspicious moves (tanks in the capital, honest
   headlines). At 85% you are purged.
 

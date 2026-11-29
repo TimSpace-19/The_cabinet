@@ -242,6 +242,30 @@ free routine. The user chose:
 - Kept for later: the **medal mechanic** (the Leader rewards ministers from the medal board).
   Not chosen: Leader buttons to raise or lower suspicion directly.
 
+## Swiss bank account (29 Nov, done; not committed yet)
+
+The user asked to rework money abroad, taking Tropico 6's Swiss bank account as the reference.
+They chose two pots and every proposed idea except fleeing abroad:
+- **Two pots** (`cash`, `swiss` in `PlayerState` and the view; `ledger`/`abroad` are gone).
+  Earnings go to the safe; spending needs cash (cards may leave a debt). WIRE ALL CASH TO
+  ZURICH (-10%) or BRING HOME 100/300/ALL (free); either way it arrives next week, one wire a
+  week (`{ t: 'wire' }`). Camp takes a third of the cash; a palace loot takes all the cash and
+  25% of the Swiss account.
+- **Weekly skim** (`{ t: 'skim' }`, `SKIM_LEVELS`): QUIET +15/week (a trace every 4 weeks),
+  GREEDY +40/week (a trace every 2 weeks, and every 4 weeks the ministry suffers: army loyalty
+  -3, real mood -2, inflation +1, official mood -0.5). Paid from the state budget; the
+  Treasury meter LEAKS shows the weekly total. The Leader's skim lowers real mood instead of
+  leaving traces. The camp and a fall from power reset the skim to OFF.
+- **Wires are seen**: 200+ goes into the Treasury's BANK WIRES line (sender unknown) with a
+  notice; a police tap on the sender names them.
+- **FREEZE AN ACCOUNT** (Leader order, 6 capital): 3+ traces → 20% of their Swiss account to
+  the Leader's, frozen 12 weeks; otherwise "no grounds" and the target is warned.
+- **Score** = Swiss account + min(0, cash) + 50 per week as Leader (`scoreOf`); wires on the
+  way land before the count.
+- **Statement**: the drawer's third tab is now SWISS ACCOUNT (BANQUE DES ALPES, numbered
+  account), and a statement notice arrives every 4 weeks. The desk book reads SWISS.
+- Tests: `packages/shared/test/swiss.test.ts` (9). Numbers are first guesses for the playtest.
+
 Next: milestone 7, playtest with friends. Ask before starting.
 
 Agreed with the user (29 Nov):

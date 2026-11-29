@@ -27,8 +27,36 @@ const PARANOIA_WEEKS = 12;
 const PURGE_AT = 85;
 /** Calm-down actions repeated within this many weeks work half as well each time. */
 export const FADE_WEEKS = 12;
-/** A fallen Leader loses this share of the money abroad (all money at home is looted). */
-export const LOOT_ABROAD = 0.25;
+/** A fallen Leader loses this share of the Swiss account (all cash in the safe is looted). */
+export const LOOT_SWISS = 0.25;
+/** Cash wired to Zurich loses this share to the bank's fee. Bringing money home is free. */
+export const WIRE_FEE = 0.1;
+/** Weeks a wire takes, either way. */
+export const WIRE_WEEKS = 1;
+/** Wires at least this big show up in the Treasury's bank report (sender unknown). */
+export const WIRE_SEEN = 200;
+/**
+ * The weekly skim, straight from the state budget into the Swiss account. A minister's skim
+ * leaves a trace every `traceEvery` weeks (the Leader's sours the real mood instead), and a
+ * greedy one harms their ministry every 4 weeks.
+ */
+export const SKIM_LEVELS = [
+  { name: 'OFF', perWeek: 0, traceEvery: 0 },
+  { name: 'QUIET', perWeek: 15, traceEvery: 4 },
+  { name: 'GREEDY', perWeek: 40, traceEvery: 2 },
+] as const;
+/** The Leader's FREEZE order: needs this many traces, takes this share, blocks wires this long. */
+export const FREEZE_TRACES = 3;
+export const FREEZE_SHARE = 0.2;
+export const FREEZE_WEEKS = 12;
+/** A statement from the Swiss bank arrives this often. */
+export const STATEMENT_WEEKS = 4;
+export const BANK_NAME = 'BANQUE DES ALPES';
+
+/** Final score: the Swiss account, debts at home, and the weeks on the throne. */
+export function scoreOf(p: { swiss: number; cash: number; weeksAsLeader: number }): number {
+  return p.swiss + Math.min(0, p.cash) + p.weeksAsLeader * SCORE_PER_WEEK_AS_LEADER;
+}
 /** Refusing or reporting someone you owe pays them back this much. */
 export const FAVOUR_PRICE = 150;
 const MAX_REPORTS = 9;
@@ -49,9 +77,16 @@ export interface WorldSetup {
 
 export interface PlayerState extends Seat {
   connected: boolean;
-  ledger: number;
-  /** The part of the ledger kept abroad: safe from the camp, only 25% lost in a palace loot. */
-  abroad: number;
+  /** Cash in the safe at home: all earnings land here, all spending comes from here (may go into debt). */
+  cash: number;
+  /** The Swiss account: safe from the camp, only 25% lost in a palace loot. Only this counts at the end. */
+  swiss: number;
+  /** Money on its way to Zurich or back home. */
+  wires: Wire[];
+  /** Weekly skim level (index into SKIM_LEVELS). */
+  skim: number;
+  /** Weeks the Swiss account stays frozen (no wires either way). */
+  frozenWeeks: number;
   traces: number;
   suspicion: number;
   campWeeks: number;
@@ -71,6 +106,13 @@ export interface PlayerState extends Seat {
   files: Set<string>;
   /** The player this one (as Secret Police) listens to. */
   tapping: string | null;
+}
+
+export interface Wire {
+  amount: number;
+  to: 'swiss' | 'cash';
+  /** The week it arrives. */
+  week: number;
 }
 
 /** A report on a player's stack: the card and how long it has left. */
@@ -120,7 +162,7 @@ export class World {
   ministries: MinistryStats = {
     army: { tanks: 212, loyalty: 64, divisions: 1, parade: 40 },
     police: { files: 3, tapped: 0, arrests: 0, realMood: 41 },
-    treasury: { budget: 5400, inflation: 3, printed: 0 },
+    treasury: { budget: 5400, inflation: 3, printed: 0, leak: 0 },
     propaganda: { mood: 99.8, election: 146, headline: 'RECORD HARVEST!' },
   };
   capital = 5;
@@ -141,6 +183,8 @@ export class World {
   lastOrder: Record<string, number> = {};
   lines: Line[] = [];
   coups: Coup[] = [];
+  /** Big wires the central bank noticed, newest first (the Treasury sees them, not who sent them). */
+  bankWires: { week: number; amount: number; to: 'swiss' | 'cash' }[] = [];
   /** Things kept secret until the end of the era. */
   secrets: string[] = [];
 
@@ -180,7 +224,7 @@ export class World {
     this.nation = setup.nation;
     this.totalWeeks = setup.eraYears * WEEKS_PER_YEAR;
     this.players = setup.players.map((s) => ({
-      ...s, connected: true, ledger: 0, abroad: 0, traces: 0, suspicion: 20, campWeeks: 0, campReason: '',
+      ...s, connected: true, cash: 0, swiss: 0, wires: [], skim: 0, frozenWeeks: 0, traces: 0, suspicion: 20, campWeeks: 0, campReason: '',
       weeksAsLeader: 0, log: [], reports: [], decks: {}, seen: {}, backing: 0, pending: [], favours: {}, files: new Set(), tapping: null,
     }));
     for (const p of this.players) for (let i = 0; i < 3; i++) this.addReport(p, this.draw(p), 4);
@@ -218,16 +262,98 @@ export class World {
 
   // ------------------------------------------------------------ small helpers for rules
 
+  /** Cash in or out of the safe at home. Spending may leave a debt; debts count against the score. */
   money(p: PlayerState, amount: number, what?: string): void {
-    p.ledger += amount;
-    // Spending takes the money at home first, then what is abroad.
-    p.abroad = Math.max(0, Math.min(p.abroad, p.ledger));
+    p.cash += amount;
     if (what) p.log.unshift({ week: this.week, what, amount });
   }
 
-  /** Money in the country: what a camp or a palace loot can take. */
+  /** Money straight into (or out of) the Swiss account. */
+  swissMoney(p: PlayerState, amount: number, what: string): void {
+    p.swiss = Math.max(0, p.swiss + amount);
+    p.log.unshift({ week: this.week, what, amount, swiss: true });
+  }
+
+  /** Cash a camp or a palace loot can take (never a debt). */
   home(p: PlayerState): number {
-    return Math.max(0, p.ledger - p.abroad);
+    return Math.max(0, p.cash);
+  }
+
+  /** Everything a player owns, wherever it is (for the riches on the desk). */
+  wealth(p: PlayerState): number {
+    return p.cash + p.swiss + p.wires.reduce((sum, w) => sum + w.amount, 0);
+  }
+
+  /** Sends cash to Zurich (all of it, minus the fee) or brings Swiss money home. Arrives in WIRE_WEEKS. */
+  wire(me: PlayerState, to: 'swiss' | 'cash', amount: number): string {
+    if (me.frozenWeeks > 0) return this.refuse(`Your Swiss account is frozen for ${me.frozenWeeks} more weeks`);
+    const from = to === 'swiss' ? this.home(me) : me.swiss;
+    amount = Math.min(Math.floor(amount), from);
+    if (amount <= 0) return this.refuse(to === 'swiss' ? 'No cash in the safe to send' : 'Your Swiss account is empty');
+    let arrives = amount;
+    if (to === 'swiss') {
+      const fee = Math.round(amount * WIRE_FEE);
+      arrives = amount - fee;
+      this.money(me, -amount, 'wired to Zurich');
+      if (fee) me.log[0].what = `wired to Zurich (fee ${fee})`;
+    } else {
+      this.swissMoney(me, -amount, 'brought home');
+    }
+    me.wires.push({ amount: arrives, to, week: this.week + WIRE_WEEKS });
+    if (amount >= WIRE_SEEN) this.bankReport(me, amount, to);
+    return to === 'swiss'
+      ? `${arrives} leave in a diplomatic bag. Zurich next week`
+      : `${arrives} are on their way home in a suitcase. Next week`;
+  }
+
+  /** The central bank notices big wires: the Treasury sees them (sender unknown), a police tap sees who. */
+  private bankReport(sender: PlayerState, amount: number, to: 'swiss' | 'cash'): void {
+    const where = to === 'swiss' ? 'to Zurich' : 'from Zurich';
+    this.bankWires.unshift({ week: this.week, amount, to });
+    if (this.bankWires.length > 12) this.bankWires.pop();
+    const treasury = this.holderOf('treasury');
+    if (treasury && treasury !== sender && treasury.campWeeks === 0) this.notice(treasury, `The central bank reports a wire of ${amount} ${where}. Sender unknown.`);
+    for (const p of this.players) {
+      if (p.tapping === sender.id) this.notice(p, `Your tap: ${sender.name} arranged a wire of ${amount} ${where}.`);
+    }
+  }
+
+  /** Wires that arrive this week, statements, and the weekly skim. */
+  private bank(p: PlayerState): void {
+    for (const w of p.wires.filter((x) => x.week <= this.week)) {
+      p.wires.splice(p.wires.indexOf(w), 1);
+      if (w.to === 'swiss') this.swissMoney(p, w.amount, 'arrived in Zurich');
+      else this.money(p, w.amount, 'suitcase from Zurich');
+    }
+    if (p.frozenWeeks > 0 && --p.frozenWeeks === 0) this.notice(p, `${BANK_NAME}: your account is open again.`);
+    const level = SKIM_LEVELS[p.skim] ?? SKIM_LEVELS[0];
+    if (level.perWeek > 0 && p.campWeeks === 0) {
+      const treasury = this.ministries.treasury;
+      const take = Math.min(level.perWeek, Math.max(0, treasury.budget));
+      if (take > 0) {
+        treasury.budget -= take;
+        treasury.leak += take;
+        p.swiss += take;
+      }
+      if (this.week % level.traceEvery === 0) {
+        if (p.role === 'leader') this.ministries.police.realMood = clamp(this.ministries.police.realMood - 1, 0, 100);
+        else this.trace(p, 1);
+      }
+      if (level.name === 'GREEDY' && this.week % 4 === 0) this.greedHarms(p);
+    }
+    if (this.week % STATEMENT_WEEKS === 0 && (p.swiss > 0 || p.skim > 0)) {
+      this.notice(p, `Your statement from ${BANK_NAME}: ${p.swiss.toLocaleString('en')}${p.frozenWeeks ? ' (frozen)' : ''}.`);
+    }
+  }
+
+  /** A greedy skim shows in the ministry it comes from. */
+  private greedHarms(p: PlayerState): void {
+    const m = this.ministries;
+    const posts = this.postsOf(p);
+    if (posts.includes('army')) m.army.loyalty = clamp(m.army.loyalty - 3, 0, 100);
+    if (posts.includes('police')) m.police.realMood = clamp(m.police.realMood - 2, 0, 100);
+    if (posts.includes('treasury')) m.treasury.inflation += 1;
+    if (posts.includes('propaganda')) m.propaganda.mood = Math.round((m.propaganda.mood - 0.5) * 10) / 10;
   }
 
   /**
@@ -431,7 +557,9 @@ export class World {
     }
     if (this.oathWeeks > 0) this.oathWeeks--;
 
+    this.ministries.treasury.leak = 0;
     for (const p of this.players) {
+      this.bank(p);
       if (p.campWeeks > 0) {
         p.campWeeks--;
         if (p.campWeeks === 0) {
@@ -487,6 +615,14 @@ export class World {
 
   private endEra(): void {
     this.over = true;
+    // Money still on the way lands before the count.
+    for (const p of this.players) {
+      for (const w of p.wires) {
+        if (w.to === 'swiss') p.swiss += w.amount;
+        else p.cash += w.amount;
+      }
+      p.wires = [];
+    }
     this.paused = false;
     for (const c of this.coups) if (c.weeks != null) this.secrets.push(`${this.player(c.instigator)?.name} was ${c.weeks} weeks away from a coup.`);
     this.notice('all', 'The glorious era is over.');
@@ -562,6 +698,14 @@ export class World {
         coup.weeks = null;
         if (coup.lineId) this.say(coup.lineId, 'sys', 'The party is postponed.');
         return 'The party is postponed';
+      }
+      case 'wire':
+        // One wire a week: the bank does not like busy customers.
+        return this.limited(me, 'wire', 1, () => this.wire(me, a.to, a.to === 'swiss' ? this.home(me) : a.amount ?? me.swiss));
+      case 'skim': {
+        if (!SKIM_LEVELS[a.level] || me.skim === a.level) return '';
+        me.skim = a.level;
+        return a.level === 0 ? 'The skim stops. The budget breathes again' : `Skim set to ${SKIM_LEVELS[a.level].name}: +${SKIM_LEVELS[a.level].perWeek} a week to Zurich`;
       }
       case 'mirror':
         if (me.role !== 'leader') return '';
@@ -664,6 +808,22 @@ export class World {
       this.notice('all', `${t.name} has left for the labour camp.`);
       return '';
     }
+    if (o.name === 'FREEZE AN ACCOUNT') {
+      const t = target!;
+      if (t.traces < FREEZE_TRACES) {
+        this.notice(t, `${BANK_NAME} writes: the Great Leader asked about your account. We said nothing. Yet.`);
+        return `${BANK_NAME} regrets: ${t.name} has only ${t.traces} traces. No grounds`;
+      }
+      const seized = Math.round(t.swiss * FREEZE_SHARE);
+      if (seized) {
+        this.swissMoney(t, -seized, 'frozen and "reviewed"');
+        this.swissMoney(me, seized, `seized from ${t.name}`);
+      }
+      t.frozenWeeks = FREEZE_WEEKS;
+      this.notice(t, `${BANK_NAME}: your account is frozen for ${FREEZE_WEEKS} weeks.${seized ? ` ${seized} went to the Great Leader.` : ''}`);
+      this.secrets.push(`${me.name} froze the Swiss account of ${t.name}${seized ? ` and took ${seized}` : ''}.`);
+      return `${t.name}'s account is frozen.${seized ? ` +${seized} to your Swiss account` : ' It was empty'}`;
+    }
     if (o.name === 'LOYALTY OATH') {
       this.oathWeeks = 8;
       this.notice('all', 'Everyone swears eternal loyalty. Nobody means it.');
@@ -743,7 +903,7 @@ export class World {
     // Any answer settles the favour; saying no to someone you owe costs you.
     delete plotter.favours[me.id];
     if (favour === 'owes' && (answer === 'refuse' || answer === 'report')) {
-      const paid = Math.min(FAVOUR_PRICE, me.ledger);
+      const paid = Math.min(FAVOUR_PRICE, this.home(me));
       this.money(me, -paid, `favour repaid to ${plotter.name}`);
       this.money(plotter, paid, `${me.name} repaid a favour`);
       this.notice(plotter, `${me.name} owed you and said no: +${paid}`);
@@ -839,13 +999,15 @@ export class World {
     this.notice('all', `A coup against ${old?.name ?? 'the Leader'} has failed. ${[plotter, ...joiners].map((p) => p.name).join(', ')} leave for the labour camp.`);
   }
 
-  /** The palace is looted: all the fallen Leader's money at home and 25% of what is abroad. */
+  /** The palace is looted: all the fallen Leader's cash in the safe and 25% of the Swiss account. */
   private loot(old: PlayerState, plotter: PlayerState, joiners: PlayerState[]): void {
-    const lostAbroad = Math.round(old.abroad * LOOT_ABROAD);
-    const total = this.home(old) + lostAbroad;
+    const lostSwiss = Math.round(old.swiss * LOOT_SWISS);
+    const lostCash = this.home(old);
+    const total = lostCash + lostSwiss;
     if (total <= 0) return;
-    old.abroad -= lostAbroad;
-    this.money(old, -total, 'the palace is looted');
+    if (lostCash) this.money(old, -lostCash, 'the palace safe is looted');
+    if (lostSwiss) this.swissMoney(old, -lostSwiss, 'the Swiss pay the new regime');
+    old.skim = 0;
     const takers = joiners.length ? joiners : [plotter];
     const each = Math.floor(total / takers.length);
     for (const t of takers) {
@@ -871,7 +1033,8 @@ export class World {
       const leader = this.leader;
       if (leader) this.money(leader, taken, `confiscated from ${p.name}`);
     }
-    p.campReason = `${reason} A third of your money at home is confiscated.${p.abroad > 0 ? ' Your money abroad is safe.' : ''}`;
+    p.skim = 0;
+    p.campReason = `${reason} A third of the cash in your safe is confiscated.${p.swiss > 0 ? ' Your Swiss account is safe.' : ''}`;
   }
 
   // ------------------------------------------------------------ what each player sees
@@ -938,8 +1101,13 @@ export class World {
         id: p.id, name: p.name, role: p.role, look: p.look, connected: p.connected, test: p.test, inCamp: p.campWeeks > 0,
         ...(leader || p.id === id ? { suspicion: p.suspicion } : {}),
       })),
-      ledger: me.ledger,
-      abroad: me.abroad,
+      cash: me.cash,
+      swiss: me.swiss,
+      wires: me.wires.map((w) => ({ ...w })),
+      skim: me.skim,
+      frozenWeeks: me.frozenWeeks,
+      wealth: this.wealth(me),
+      ...(posts.includes('treasury') ? { bankWires: this.bankWires.map((w) => ({ ...w })) } : {}),
       traces: me.traces,
       suspicion: me.suspicion,
       campWeeks: me.campWeeks,
@@ -975,7 +1143,7 @@ export class World {
         .map((c) => ({ coupId: c.id, instigator: c.instigator, weeks: c.weeks, pretending: c.answers[id] === 'pretend' })),
       ...(this.over ? {
         scores: this.players
-          .map((p) => ({ id: p.id, name: p.name, ledger: p.ledger, weeksAsLeader: p.weeksAsLeader, score: p.ledger + p.weeksAsLeader * SCORE_PER_WEEK_AS_LEADER }))
+          .map((p) => ({ id: p.id, name: p.name, swiss: p.swiss, cash: p.cash, weeksAsLeader: p.weeksAsLeader, score: scoreOf(p) }))
           .sort((a, b) => b.score - a.score),
         secrets: this.secrets,
         decreeLog: this.decreeLog,

@@ -1,12 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DIRTY_DEALS, MANAGEMENT } from '../src/rules/actions';
+import { MANAGEMENT } from '../src/rules/actions';
 import type { World } from '../src/rules/world';
 import { world } from './world-reports.test';
 
 // p0 army, p1 police, p2 treasury, p3 propaganda, p4 the Leader.
 const LEADER = 'p4';
-const deal = (name: string) => DIRTY_DEALS.findIndex((d) => d.name === name);
 const resolve = (w: World, plotter: string) => (w as unknown as { resolveCoup: (c: unknown) => void }).resolveCoup(w.coupOf(w.player(plotter)!));
 
 function plot(w: World, plotter: string, answers: Record<string, 'join' | 'pretend' | 'refuse'>): void {
@@ -16,26 +15,26 @@ function plot(w: World, plotter: string, answers: Record<string, 'join' | 'prete
   }
 }
 
-test('a successful coup loots the palace: all money at home, a quarter abroad, split between joiners', () => {
+test('a successful coup loots the palace: all cash in the safe, a quarter of the Swiss account, split between joiners', () => {
   const w = world();
   const old = w.player(LEADER)!;
-  old.ledger = 1000;
-  old.abroad = 400;
+  old.cash = 1000;
+  old.swiss = 400;
   plot(w, 'p0', { p1: 'join', p2: 'join' });
-  const before = { p0: w.player('p0')!.ledger, p1: w.player('p1')!.ledger, p2: w.player('p2')!.ledger };
+  const before = { p0: w.player('p0')!.cash, p1: w.player('p1')!.cash, p2: w.player('p2')!.cash };
   resolve(w, 'p0');
   assert.equal(w.player('p0')!.role, 'leader');
-  // 600 at home + 100 of the 400 abroad.
-  assert.equal(old.ledger, 300);
-  assert.equal(old.abroad, 300);
-  assert.equal(w.player('p1')!.ledger - before.p1, 350);
-  assert.equal(w.player('p2')!.ledger - before.p2, 350);
-  assert.equal(w.player('p0')!.ledger, before.p0);
+  // 1000 in the safe + 100 of the 400 in Zurich.
+  assert.equal(old.cash, 0);
+  assert.equal(old.swiss, 300);
+  assert.equal(w.player('p1')!.cash - before.p1, 550);
+  assert.equal(w.player('p2')!.cash - before.p2, 550);
+  assert.equal(w.player('p0')!.cash, before.p0);
 });
 
 test('with no joiners the new Leader takes the whole loot', () => {
   const w = world();
-  w.player(LEADER)!.ledger = 500;
+  w.player(LEADER)!.cash = 500;
   w.ministries.army.divisions = 3;
   w.ministries.army.loyalty = 90;
   w.ministries.police.realMood = 10;
@@ -44,7 +43,7 @@ test('with no joiners the new Leader takes the whole loot', () => {
   plot(w, 'p0', { p1: 'refuse' });
   resolve(w, 'p0');
   assert.equal(w.player('p0')!.role, 'leader');
-  assert.equal(w.player('p0')!.ledger, 500);
+  assert.equal(w.player('p0')!.cash, 500);
 });
 
 test('the plotter sees a pretender like a joiner', () => {
@@ -95,11 +94,11 @@ test('a blackmailed minister cannot refuse or report', () => {
 test('refusing someone you owe pays them back', () => {
   const w = world();
   w.player('p0')!.favours.p1 = 'owes';
-  w.player('p1')!.ledger = 400;
+  w.player('p1')!.cash = 400;
   w.act('p0', { t: 'invite', target: 'p1' });
   w.act('p1', { t: 'answer', coupId: w.coupOf(w.player('p0')!)!.id, answer: 'refuse' });
-  assert.equal(w.player('p1')!.ledger, 250);
-  assert.equal(w.player('p0')!.ledger, 150);
+  assert.equal(w.player('p1')!.cash, 250);
+  assert.equal(w.player('p0')!.cash, 150);
   assert.equal(w.player('p0')!.favours.p1, undefined);
 });
 
@@ -117,15 +116,3 @@ test('calm-down buttons fade when repeated', () => {
   assert.deepEqual(drops, [6, 3, 2, 1]);
 });
 
-test('money abroad protects only what was moved', () => {
-  const w = world();
-  const me = w.player('p2')!;
-  me.ledger = 1000;
-  w.act('p2', { t: 'deal', index: deal('Move money abroad') });
-  assert.equal(me.ledger, 900);
-  assert.equal(me.abroad, 900);
-  me.ledger += 300;
-  w.sendToCamp(me, 'Test.', 4);
-  assert.equal(me.ledger, 1100);
-  assert.equal(me.abroad, 900);
-});

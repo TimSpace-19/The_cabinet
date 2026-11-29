@@ -43,7 +43,8 @@ export class LivingTestScene extends Phaser.Scene {
       }),
       R: () => this.world((w) => {
         const me = w.player('you')!;
-        me.ledger = me.ledger >= 3000 ? 0 : me.ledger >= 1000 ? 3200 : 1200;
+        me.cash = 0;
+        me.swiss = me.swiss >= 3000 ? 0 : me.swiss >= 1000 ? 3200 : 1200;
       }),
       U: () => this.world((w) => {
         const me = w.player('you')!;
@@ -82,7 +83,7 @@ export class LivingTestScene extends Phaser.Scene {
     this.info?.destroy();
     const phase = game.devPhase ?? dayPhase(v.week / WEEKS_PER_MONTH);
     const sq = [v.square.queue ? 'QUEUE' : '', v.square.parade ? 'PARADE' : '', v.square.tanks ? 'TANKS' : ''].filter(Boolean).join('+') || 'EMPTY';
-    const state = `${shortDateLabel(v.week)} · ${phase.toUpperCase()} · SQUARE ${sq} · LEDGER ${v.ledger} · SUSP ${v.suspicion}% · TRACES ${v.traces}${game.coupWeeks != null ? ' · COUP' : ''}`;
+    const state = `${shortDateLabel(v.week)} · ${phase.toUpperCase()} · SQUARE ${sq} · WEALTH ${v.wealth} · SUSP ${v.suspicion}% · TRACES ${v.traces}${game.coupWeeks != null ? ' · COUP' : ''}`;
     this.info = this.add.container(0, 0, [
       this.add.rectangle(0, 0, VIEW_W, 30, hex('ink')).setOrigin(0).setAlpha(0.92),
       label(this, { x: 6, y: 4, s: HELP, c: 'gold' }),

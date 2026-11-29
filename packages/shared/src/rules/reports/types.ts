@@ -12,7 +12,7 @@ export type Desk = Post | 'leader' | 'shared';
 export type NationKey = 'tanks' | 'loyalty' | 'inflation' | 'budget' | 'realMood' | 'parade';
 
 export interface Effect {
-  /** Your ledger; money in leaves one trace. */
+  /** Cash in the safe; money in leaves one trace. */
   money?: number;
   suspicion?: number;
   traces?: number;

@@ -16,13 +16,13 @@ export interface Briefing {
 const TIPS: Record<Post, string> = {
   army: 'Tanks win coups: you bring the most power. Divisions in the capital add more, but make the Leader nervous. Rehearsing the parade calms them.',
   police: "Tap a minister's phone to hear their private lines and plots. Files on ministers let you blackmail them. You alone see the real mood.",
-  treasury: 'Money buys loyalty: bribe ministers so they join your coup. Skimming fills your ledger but leaves traces. Printing money makes bread queues.',
+  treasury: 'Money buys loyalty: bribe ministers so they join your coup. Skimming fills your pockets but leaves traces. Printing money makes bread queues.',
   propaganda: 'You decide what is true. Raising the election result calms the Leader. Smear rivals on the front page. Paid articles pay well.',
 };
 
 const DESK: [string, string] = [
   'YOUR DESK',
-  'REPORTS: stamp a choice before they expire. TELEPHONE: chat, invitations to coups. MACHINE: your ministry. DRAWER: coup plan, dirty deals, ledger. WALL CHART: every number you may see.',
+  'REPORTS: stamp a choice before they expire. TELEPHONE: chat, invitations to coups. MACHINE: your ministry. DRAWER: coup plan, dirty deals, Swiss account. WALL CHART: every number you may see.',
 ];
 
 export function briefingFor(role: Role): Briefing {
@@ -30,12 +30,12 @@ export function briefingFor(role: Role): Briefing {
     return {
       title: 'TO THE GREAT LEADER',
       left: [
-        ['YOUR GOAL', `Stay in power. Every week on the throne is worth ${SCORE_PER_WEEK_AS_LEADER} points, plus your secret ledger. Everyone else wants your chair.`],
-        ['YOUR POWER', 'The red seal holds your political capital. AUDIT a minister with 4+ traces: off to the camp, and you take a third of their money. PURGE the dangerous. RESHUFFLE the ambitious.'],
+        ['YOUR GOAL', `Stay in power. Every week on the throne is worth ${SCORE_PER_WEEK_AS_LEADER} points, plus your Swiss account. Everyone else wants your chair.`],
+        ['YOUR POWER', 'The red seal holds your political capital. AUDIT a minister with 4+ traces: off to the camp, and you take a third of their money. PURGE the dangerous. FREEZE a corrupt Swiss account.'],
         ['YOUR EYES', "You see every minister's suspicion. Rumours of 'parties' reach your telephone. Some ministers will report plots to you; reward them."],
       ],
       right: [
-        ['BEWARE', 'A successful coup loots the palace: all your money at home and a quarter of what is abroad. Repeating an order soon costs double. A loyalty oath adds to your defence for a while.'],
+        ['BEWARE', 'A successful coup loots the palace: all the cash in your safe and a quarter of your Swiss account. Repeating an order soon costs double. A loyalty oath adds to your defence for a while.'],
         ['YOUR DESK', 'DECREE BOOK: write up to 3 decrees every half year; THE DAILY TRUTH prints them for everyone. MEDALS: for show. MIRROR: admire yourself, once a month, for +1 capital. The rest works like any minister\'s desk.'],
       ],
     };
@@ -48,9 +48,9 @@ export function briefingFor(role: Role): Briefing {
   return {
     title: `TO THE ${info.title.toUpperCase()}`,
     left: [
-      ['YOUR GOAL', `Get rich, or take the throne. Score: your secret ledger + ${SCORE_PER_WEEK_AS_LEADER} for each week you rule.`],
+      ['YOUR GOAL', `Get rich, or take the throne. Score: your Swiss account + ${SCORE_PER_WEEK_AS_LEADER} for each week you rule.`],
       ['HOW TO RULE', `Plot a coup in the DRAWER: invite ministers, start the 6-week countdown. You bring ${info.brings} (+${info.power}). If it works, those who joined share the Leader's money. Anyone may pretend to join, or report you.`],
-      ['DANGERS', 'Shady deals leave TRACES: with 4+ an audit sends you to the labour camp and takes a third of your money. At 85% SUSPICION you are purged.'],
+      ['DANGERS', 'Shady deals leave TRACES: with 4+ an audit sends you to the labour camp and takes a third of your cash. At 85% SUSPICION you are purged.'],
     ],
     right: [
       [`YOUR MINISTRY: ${info.name.toUpperCase()}`, tips],

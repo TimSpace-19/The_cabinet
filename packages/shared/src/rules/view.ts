@@ -23,6 +23,14 @@ export interface LedgerEntry {
   week: number;
   what: string;
   amount: number;
+  /** In or out of the Swiss account (otherwise the safe at home). */
+  swiss?: boolean;
+}
+
+export interface WireView {
+  amount: number;
+  to: 'swiss' | 'cash';
+  week: number;
 }
 
 export interface ChatMessage {
@@ -81,7 +89,8 @@ export interface OtherPlayer {
 export interface MinistryStats {
   army: { tanks: number; loyalty: number; divisions: number; parade: number };
   police: { files: number; tapped: number; arrests: number; realMood: number };
-  treasury: { budget: number; inflation: number; printed: number };
+  /** `leak`: what skims took from the budget last week (nobody knows whose). */
+  treasury: { budget: number; inflation: number; printed: number; leak: number };
   propaganda: { mood: number; election: number; headline: string };
 }
 
@@ -100,7 +109,8 @@ export interface News {
 export interface FinalScore {
   id: string;
   name: string;
-  ledger: number;
+  swiss: number;
+  cash: number;
   weeksAsLeader: number;
   score: number;
 }
@@ -114,9 +124,19 @@ export interface PlayerView {
   over: boolean;
   players: OtherPlayer[];
 
-  ledger: number;
-  /** The part of the ledger kept abroad. */
-  abroad: number;
+  /** Cash in the safe at home (negative: a debt). */
+  cash: number;
+  /** The Swiss account: the money that counts at the end. */
+  swiss: number;
+  /** Money on its way to Zurich or home. */
+  wires: WireView[];
+  /** Your weekly skim level (index into SKIM_LEVELS). */
+  skim: number;
+  frozenWeeks: number;
+  /** Cash + Swiss + on the way. */
+  wealth: number;
+  /** Treasury only: big wires the central bank noticed, newest first (sender unknown). */
+  bankWires?: WireView[];
   traces: number;
   suspicion: number;
   campWeeks: number;
@@ -185,6 +205,8 @@ export type GameAction =
   | { t: 'countdown' }
   | { t: 'callOff' }
   | { t: 'mirror' }
+  | { t: 'wire'; to: 'swiss' | 'cash'; amount?: number }
+  | { t: 'skim'; level: number }
   | { t: 'decree'; title: string }
   | { t: 'undecree'; index: number }
   | { t: 'react'; applaud: boolean }

@@ -37,7 +37,7 @@ const LAST_YEAR = 52;
 /** Banners as the era runs out: weeks left, title, line. */
 const ERA_WARNINGS: [number, string, string][] = [
   [52, 'ONE YEAR LEFT', 'The glorious era ends in a year. Make your move.'],
-  [13, 'THREE MONTHS LEFT', 'Scores are counted when the era ends: ledger + weeks as Leader.'],
+  [13, 'THREE MONTHS LEFT', 'Only the Swiss account counts at the end: wire your cash to Zurich in time.'],
   [4, 'THE FINAL MONTH', 'Last chance for a coup. Or to hide your money.'],
   [1, 'THE LAST WEEK', 'History is about to be written. By the winners.'],
 ];
@@ -177,7 +177,7 @@ export class DeskScene extends Phaser.Scene {
     this.live.phone = this.place(O.telephone(this, leader), 482, 182, 'Telephone', () => this.open((close) => phonePanel(this, game, close)));
     this.live.phoneBadge = O.badge(this, 0).setPosition(584, 176);
     this.place(O.drawer(this), 260, 347, 'Secret drawer', () => this.open((close) => drawerPanel(this, game, close)));
-    this.place(O.ledger(this), 286, 328, 'Secret ledger', () => this.open((close) => drawerPanel(this, game, close, 2)));
+    this.place(O.ledger(this), 286, 328, 'Swiss account', () => this.open((close) => drawerPanel(this, game, close, 2)));
   }
 
   // ------------------------------------------------------------ interaction
@@ -358,18 +358,18 @@ export class DeskScene extends Phaser.Scene {
     c.add(O.label(this, { x: VIEW_W / 2, y: 16, s: 'THE GLORIOUS ERA IS OVER', size: 40, c: 'gold', align: 'center' }));
     c.add(O.label(this, { x: 24, y: 64, s: 'FINAL SCORES', role: 'heading', c: 'paper' }));
     c.add(O.label(this, { x: 24, y: 82, s: 'NAME', c: 'stone' }));
-    c.add(O.label(this, { x: 196, y: 82, s: 'LEDGER', c: 'stone', align: 'right' }));
+    c.add(O.label(this, { x: 196, y: 82, s: 'SWISS', c: 'stone', align: 'right' }));
     c.add(O.label(this, { x: 262, y: 82, s: 'LEADER', c: 'stone', align: 'right' }));
     c.add(O.label(this, { x: 330, y: 82, s: 'SCORE', c: 'stone', align: 'right' }));
     v.scores.forEach((sc, i) => {
       const y = 100 + i * 18;
       const col = i === 0 ? 'gold' : sc.id === v.me ? 'paper' : 'paperShade';
       c.add(O.label(this, { x: 24, y, s: `${i + 1}. ${sc.name}${sc.id === v.me ? ' *' : ''}`, c: col }));
-      c.add(O.label(this, { x: 196, y, s: sc.ledger.toLocaleString('en'), c: col, align: 'right' }));
+      c.add(O.label(this, { x: 196, y, s: sc.swiss.toLocaleString('en'), c: col, align: 'right' }));
       c.add(O.label(this, { x: 262, y, s: `${sc.weeksAsLeader} WK`, c: col, align: 'right' }));
       c.add(O.label(this, { x: 330, y, s: sc.score.toLocaleString('en'), c: col, align: 'right' }));
     });
-    c.add(O.label(this, { x: 24, y: 210, s: wrap(`Score = ledger + ${50} for every week as Great Leader. * = you.`, 300), c: 'stone' }));
+    c.add(O.label(this, { x: 24, y: 210, s: wrap(`Score = Swiss account + ${50} for every week as Great Leader (debts at home count against you). * = you.`, 300), c: 'stone' }));
     c.add(O.label(this, { x: 356, y: 64, s: 'SECRETS OF THE ERA', role: 'heading', c: 'paper' }));
     const secrets = v.secrets?.length ? v.secrets.slice(-12) : ['Nobody betrayed anybody. Suspicious.'];
     c.add(O.label(this, { x: 340, y: 84, s: secrets.map((t) => wrap(t, 280)).join('\n'), c: 'paperShade' }));

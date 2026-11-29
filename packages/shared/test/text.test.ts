@@ -36,9 +36,9 @@ test('flavour, suspicion and a follow-up', () =>
     'The Leader is pleased · suspicion -3 · it comes back',
   ));
 
-test('money in leaves a trace', () => assert.ok(effectLine(choice({ money: 90 }), ctx()).includes('+90 to your ledger · a trace')));
+test('money in leaves a trace', () => assert.ok(effectLine(choice({ money: 90 }), ctx()).includes('+90 cash · a trace')));
 
-test('money out costs', () => assert.ok(effectLine(choice({ money: -60 }), ctx()).includes('-60 from your ledger')));
+test('money out costs', () => assert.ok(effectLine(choice({ money: -60 }), ctx()).includes('-60 cash')));
 
 test('a send names the desk', () =>
   assert.ok(effectLine(choice({ send: { to: 'treasury', card: 'c' } }), ctx()).includes('goes to the Treasury')));

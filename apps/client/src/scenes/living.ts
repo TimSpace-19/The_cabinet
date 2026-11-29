@@ -118,8 +118,8 @@ export class LivingDesk {
       this.lastWeek = v.week;
       this.weekStarted = this.scene.time.now;
     }
-    this.pen.setVisible(v.ledger >= RICH);
-    this.cigar.setVisible(v.ledger >= VERY_RICH);
+    this.pen.setVisible(v.wealth >= RICH);
+    this.cigar.setVisible(v.wealth >= VERY_RICH);
     this.suspected = !this.leader && v.suspicion >= SUSPECTED && v.campWeeks === 0;
     this.shadow.setVisible(this.suspected);
     this.papers.forEach((p, i) => p.setVisible(v.traces >= (i < 2 ? MESSY : VERY_MESSY)));

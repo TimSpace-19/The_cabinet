@@ -53,7 +53,7 @@ export function effectLine(choice: StampChoice, ctx: TextContext): string {
   const e = choice.effects;
   const parts: string[] = [];
   if (choice.flavour) parts.push(choice.flavour);
-  if (e.money) parts.push(e.money > 0 ? `+${e.money} to your ledger · a trace` : `${e.money} from your ledger`);
+  if (e.money) parts.push(e.money > 0 ? `+${e.money} cash · a trace` : `${e.money} cash`);
   if (e.share) parts.push(`+${e.share} for ${ctx.sender ?? 'the sender'} · a trace`);
   if (e.suspicion) parts.push(`suspicion ${signed(e.suspicion)}`);
   if (e.traces) parts.push(e.traces === 1 ? 'a trace' : `${e.traces} traces`);

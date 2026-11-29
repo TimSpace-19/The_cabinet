@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DECREE_LETTERS, DIRTY_DEALS, MANAGEMENT, MAX_DECREES, ORDERS, DECREE_WEEKS, SCORE_PER_WEEK_AS_LEADER, ministryInfo, type Action, type Ministry, type OtherPlayer, type Post } from '@cabinet/shared';
+import { BANK_NAME, DECREE_LETTERS, DIRTY_DEALS, MANAGEMENT, MAX_DECREES, ORDERS, DECREE_WEEKS, SKIM_LEVELS, WIRE_FEE, scoreOf, ministryInfo, type Action, type Ministry, type OtherPlayer, type Post } from '@cabinet/shared';
 import { shortDateLabel } from '../game/calendar';
 import { briefingFor } from '../game/briefing';
 import type { Game } from '../game/game';
@@ -182,21 +182,27 @@ export function managementPanel(scene: Phaser.Scene, g: Game, onClose: Close, po
       actionRow(s, g, y, a, `manage:${post}:${index}`, (target) => g.act({ t: 'manage', post, index, target }));
       y += 36;
     });
+    // The central bank's report: big wires, nobody's name on them.
+    const wires = post === 'treasury' ? g.view.bankWires ?? [] : [];
+    if (post === 'treasury') {
+      const list = wires.slice(0, 3).map((w) => `WK ${w.week}: ${n(w.amount)} ${w.to === 'swiss' ? 'TO' : 'FROM'} ZURICH`).join(' · ');
+      s.text(12, s.h - 20, `BANK WIRES · ${list || 'none noticed yet'}`, { c: wires.length ? 'plum' : 'stone' });
+    }
   }, onClose);
 }
 
-// ---------------------------------------------------------------- drawer: coup plan, dirty deals, ledger
+// ---------------------------------------------------------------- drawer: coup plan, dirty deals, Swiss account
 
 export function drawerPanel(scene: Phaser.Scene, g: Game, onClose: Close, startTab = 0): Sheet {
   let tab = startTab;
-  return new Sheet(scene, 540, 296, (s) => {
+  return new Sheet(scene, 540, 320, (s) => {
     s.text(12, 9, 'SECRET DRAWER', { role: 'heading' });
-    const tabsEnd = s.tabs(30, ['COUP PLAN', 'DIRTY DEALS', 'LEDGER'], tab, (i) => { tab = i; s.render(); });
+    const tabsEnd = s.tabs(30, ['COUP PLAN', 'DIRTY DEALS', 'SWISS ACCOUNT'], tab, (i) => { tab = i; s.render(); });
     s.rule(tabsEnd + 5);
     const y = tabsEnd + 13;
     if (tab === 0) coupPage(s, g, y);
     else if (tab === 1) dealsPage(s, g, y);
-    else ledgerPage(s, g, y);
+    else swissPage(s, g, y);
   }, onClose, g.isLeader);
 }
 
@@ -252,7 +258,7 @@ function coupPage(s: Sheet, g: Game, y: number): void {
 
 function dealsPage(s: Sheet, g: Game, y: number): void {
   const v = g.view;
-  s.text(12, y, `LEDGER ${n(v.ledger)}${v.abroad ? ` (${n(v.abroad)} ABROAD)` : ''}`);
+  s.text(12, y, `CASH ${n(v.cash)} · SWISS ${n(v.swiss)}`);
   s.text(s.w / 2, y, `TRACES ${v.traces} / 10`, { c: v.traces >= 4 ? 'red' : 'ink', align: 'center' });
   if (!g.isLeader) s.text(s.w - 12, y, `SUSPICION ${v.suspicion}%`, { c: v.suspicion >= 60 ? 'red' : 'ink', align: 'right' });
   y += 18;
@@ -263,25 +269,78 @@ function dealsPage(s: Sheet, g: Game, y: number): void {
   });
 }
 
-function ledgerPage(s: Sheet, g: Game, y: number): void {
+/** Your account number: the same for a player all era, and nothing like their name. */
+function accountNo(id: string): string {
+  let h = 7;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 9000;
+  return `${1000 + h}-${String((h * 7) % 1000).padStart(3, '0')}-Z`;
+}
+
+/** The drawer's third tab: a statement from the Swiss bank, the wires, and the weekly skim. */
+function swissPage(s: Sheet, g: Game, y: number): void {
   const v = g.view;
-  s.text(12, y + 2, 'SECRET LEDGER', { c: 'iron' });
-  s.text(s.w - 12, y + 2, n(v.ledger), { role: 'heading', align: 'right' });
-  if (v.weeksAsLeader > 0) s.text(s.w - 120, y + 2, `SCORE ${n(v.ledger + v.weeksAsLeader * SCORE_PER_WEEK_AS_LEADER)}`, { c: 'steel', align: 'right' });
-  y += 22;
+  s.text(12, y, `${BANK_NAME} · NUMBERED ACCOUNT ${accountNo(v.me)}`, { c: 'plum' });
+  if (v.frozenWeeks) s.text(s.w - 12, y, `FROZEN · ${v.frozenWeeks} WEEKS`, { c: 'red', align: 'right' });
+  y += 16;
+  const onWay = v.wires.map((w) => `${n(w.amount)} ${w.to === 'swiss' ? 'TO ZURICH' : 'HOME'}`).join(' · ');
+  y = s.meters(y, [
+    ['IN THE SAFE', n(v.cash)],
+    ['IN ZURICH', n(v.swiss)],
+    ['ON THE WAY', onWay || '-'],
+    ['SCORE SO FAR', n(scoreOf(v))],
+  ], [v.cash < 0, false, false, false]) + 6;
+
+  const frozen = v.frozenWeeks > 0;
+  const waiting = (v.waits.wire ?? 0) > 0;
+  const off = frozen || waiting;
+  const why = frozen ? 'FROZEN' : waiting ? 'WAIT A WEEK' : '';
+  const half = (s.w - 30) / 2;
+  s.button(12, y, half, 32, 'WIRE ALL CASH TO ZURICH', () => g.act({ t: 'wire', to: 'swiss' }), {
+    sub: why || `-${Math.round(WIRE_FEE * 100)}% fee · arrives next week`, disabled: off || v.cash <= 0,
+  });
+  s.box(18 + half, y, half, 32, 'paper', off || v.swiss <= 0 ? 'stone' : 'ink');
+  s.text(24 + half, y + 4, 'BRING HOME', { c: off || v.swiss <= 0 ? 'stone' : 'ink' });
+  s.text(24 + half, y + 18, why || 'free · next week', { c: off || v.swiss <= 0 ? 'stone' : 'iron' });
+  let bx = s.w - 14;
+  for (const [label, amount] of [['ALL', v.swiss], ['300', 300], ['100', 100]] as [string, number][]) {
+    const bw = textWidth(label) + 12;
+    bx -= bw;
+    s.button(bx, y + 6, bw, 20, label, () => g.act({ t: 'wire', to: 'cash', amount }), { align: 'center', disabled: off || v.swiss <= 0 });
+    bx -= 4;
+  }
+  y += 38;
+
+  s.text(12, y + 5, 'WEEKLY SKIM', { c: 'iron' });
+  let sx = 24 + textWidth('WEEKLY SKIM');
+  SKIM_LEVELS.forEach((lv, level) => {
+    const bw = textWidth(lv.name) + 16;
+    s.button(sx, y, bw, 20, lv.name, () => g.act({ t: 'skim', level }), { align: 'center', selected: v.skim === level, shady: level === 2 });
+    sx += bw + 4;
+  });
+  const lv = SKIM_LEVELS[v.skim];
+  const cost = v.skim === 0 ? 'Nothing taken from the budget.'
+    : `+${lv.perWeek} a week · ${g.isLeader ? 'real mood -1' : 'a trace'} every ${lv.traceEvery} wk${v.skim === 2 ? ' · ministry suffers' : ''}`;
+  s.text(12, y + 24, cost, { c: v.skim === 2 ? 'red' : 'iron' });
+  y += 42;
   s.rule(y);
   y += 6;
+
   if (!v.log.length) s.text(12, y, 'Nothing yet. An honest minister. How suspicious.', { c: 'stone' });
-  for (const e of v.log.slice(0, 13)) {
+  const rows = Math.max(1, Math.floor((s.h - 26 - y) / 14));
+  for (const e of v.log.slice(0, rows)) {
     s.text(12, y, `WEEK ${e.week}`, { c: 'iron' });
-    s.text(100, y, e.what);
+    s.text(80, y, e.swiss ? 'ZURICH' : 'SAFE', { c: e.swiss ? 'plum' : 'stone' });
+    s.text(140, y, e.what);
     s.text(s.w - 12, y, `${e.amount > 0 ? '+' : ''}${n(e.amount)}`, { c: e.amount < 0 ? 'red' : 'ink', align: 'right' });
     y += 14;
   }
-  if (v.abroad) s.text(12, s.h - 22, `${n(v.abroad)} live abroad: safe from the camp. The rest is at home.`, { c: 'steel' });
+  s.text(12, s.h - 20, 'Only Zurich counts at the end. Cash can be seized.', { c: 'steel' });
 }
 
 // ---------------------------------------------------------------- wall chart: state of the nation
+
+/** Width of the wall chart's right column. */
+const CABINET_W = 280;
 
 export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet {
   return new Sheet(scene, 600, 290, (s) => {
@@ -323,11 +382,11 @@ export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
     left.row('Files · lines tapped', police && !leader ? `${police.files} · ${police.tapped}` : secret);
     left.row("Leader's capital", v.capital !== undefined ? String(v.capital) : secret);
 
-    const right = col(308, 280);
+    const right = col(308, CABINET_W);
     right.head('YOU');
     right.row('Your post', leader ? 'Great Leader' : ministryInfo(g.myMinistry).name);
-    right.row('Secret ledger', n(v.ledger) + (v.abroad ? ` · ${n(v.abroad)} abroad` : ''));
-    right.row('Score so far', `${n(v.ledger + v.weeksAsLeader * SCORE_PER_WEEK_AS_LEADER)} · ruled ${v.weeksAsLeader} wk`);
+    right.row('Cash · Swiss account', `${n(v.cash)} · ${n(v.swiss)}${v.frozenWeeks ? ' (frozen)' : ''}`, v.cash < 0);
+    right.row('Score so far', `${n(scoreOf(v))} · ruled ${v.weeksAsLeader} wk`);
     if (leader) {
       right.row('Days in power', String(v.weeksAsLeader * 7));
       right.row('Political capital', String(v.capital ?? 0));
@@ -341,14 +400,19 @@ export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
     for (const p of v.players) {
       if (p.id === g.me) continue;
       const a = v.coup?.answers[p.id];
-      const tags = [
-        p.inCamp ? 'in the camp' : '',
-        leader && p.suspicion !== undefined && p.role !== 'leader' ? `suspicion ${p.suspicion}%` : '',
+      const tagsFor = (short: boolean) => [
+        p.inCamp ? (short ? 'camp' : 'in the camp') : '',
+        leader && p.suspicion !== undefined && p.role !== 'leader' ? (short ? `susp. ${p.suspicion}%` : `suspicion ${p.suspicion}%`) : '',
         v.favours[p.id] === 'forced' ? 'blackmailed' : v.favours[p.id] ? 'owes you' : '',
         v.files.includes(p.id) ? 'file' : '',
         a === 'joins' ? 'in your coup' : a === 'refused' ? 'refused' : '',
-      ].filter(Boolean).join(' · ');
-      right.row(`${p.name} · ${p.role === 'leader' ? 'Leader' : ministryInfo(p.role as Ministry).name}`, tags || '-');
+      ].filter(Boolean).join(' · ') || '-';
+      // Long rows shorten their tags first, then drop the post, so name and tags never overlap.
+      const fits = (k: string, t: string) => textWidth(k) + textWidth(t) + 10 <= CABINET_W;
+      const post = `${p.name} · ${p.role === 'leader' ? 'Leader' : ministryInfo(p.role as Ministry).name}`;
+      let tags = tagsFor(false);
+      if (!fits(post, tags)) tags = tagsFor(true);
+      right.row(fits(post, tags) ? post : p.name, tags);
     }
   }, onClose, g.isLeader);
 }
@@ -359,7 +423,7 @@ export function capitalPanel(scene: Phaser.Scene, g: Game, onClose: Close): Shee
   let longPurge = false;
   /** First minister picked for a reshuffle. */
   let swapFirst: string | null = null;
-  return new Sheet(scene, 624, 296, (s) => {
+  return new Sheet(scene, 624, 318, (s) => {
     const v = g.view;
     const capital = v.capital ?? 0;
     s.text(12, 9, 'POLITICAL CAPITAL', { role: 'heading' });
