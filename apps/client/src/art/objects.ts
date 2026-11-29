@@ -299,11 +299,12 @@ export function medalBoard(scene: Phaser.Scene): Phaser.GameObjects.Container {
   return make(scene, 'medals', 106, 100, (p) => {
     p.panel(0, 0, 106, 100, 'deskDark', { outline: 'gold' }).frame(2, 2, 102, 96, 'goldDark');
     p.hatch(4, 4, 98, 92, 'ink', 4);
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) {
-      const x = 17 + c * 18, y = 9 + r * 22;
+    // Four full rows of medals, top to bottom: no empty space left on the board.
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) {
+      const x = 17 + c * 18, y = 7 + r * 22;
       p.rect(x - 2, y, 5, 7, 'red').px(x, y, 'velvet').disc(x, y + 11, 5, 'goldDark').disc(x, y + 11, 4, 'gold').px(x - 1, y + 9, 'paper');
     }
-  }, [{ x: 53, y: 82, s: '40 MEDALS', c: 'gold', align: 'center' }]);
+  });
 }
 
 export function decreeBook(scene: Phaser.Scene): Phaser.GameObjects.Container {
