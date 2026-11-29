@@ -90,9 +90,14 @@ export interface OtherPlayer {
   connected: boolean;
   test: boolean;
   inCamp: boolean;
-  /** Only the Great Leader sees this. */
+  /** Only your own. */
   suspicion?: number;
+  /** Only the Great Leader sees this: the informants' guess at a minister's suspicion (can be wrong). */
+  reading?: Reading;
 }
+
+/** CALM under 40, NERVOUS 40-69, SHIFTY 70+, after the informants' error. */
+export type Reading = 'calm' | 'nervous' | 'shifty';
 
 export interface MinistryStats {
   army: { tanks: number; loyalty: number; divisions: number; parade: number };
@@ -120,6 +125,7 @@ export interface FinalScore {
   swiss: number;
   cash: number;
   weeksAsLeader: number;
+  weeksAsComrade: number;
   score: number;
 }
 
@@ -152,6 +158,8 @@ export interface PlayerView {
   campWeeks: number;
   campReason: string;
   weeksAsLeader: number;
+  /** Weeks paid as a comrade of the revolution (25 each). */
+  weeksAsComrade: number;
   log: LedgerEntry[];
   reports: Report[];
   favours: Record<string, 'owes' | 'forced'>;

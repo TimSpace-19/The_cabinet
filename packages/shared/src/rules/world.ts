@@ -4,7 +4,7 @@ import { DIRTY_DEALS, MANAGEMENT, ORDERS, type Order } from './actions';
 import { ministryInfo } from './content';
 import { CARDS, cardById, deskCards, effectLine, fillText, type Desk, type Effect, type ReportCard, type StampChoice, type TextContext } from './reports';
 import type {
-  Answer, ChatMessage, CoupView, GameAction, LedgerEntry, LineView, MinistryStats, News, PlayerView, Report, SeenAnswer,
+  Answer, ChatMessage, CoupView, GameAction, LedgerEntry, LineView, MinistryStats, News, PlayerView, Reading, Report, SeenAnswer,
 } from './view';
 
 /**
@@ -15,6 +15,10 @@ import type {
 
 export const WEEKS_PER_YEAR = 52;
 export const SCORE_PER_WEEK_AS_LEADER = 50;
+/** Comrades of the revolution: joiners of a winning coup, paid while their Leader rules. */
+export const SCORE_PER_WEEK_AS_COMRADE = 25;
+/** The Leader's informants guess each minister's suspicion within this many points. */
+export const SUSPICION_NOISE = 15;
 /** THE DAILY TRUTH prints the Leader's decrees every this many weeks (half a year). */
 export const DECREE_WEEKS = 26;
 export const MAX_DECREES = 3;
@@ -68,9 +72,15 @@ export const MEDAL_NAMES = [
 export const STATEMENT_WEEKS = 4;
 export const BANK_NAME = 'BANQUE DES ALPES';
 
-/** Final score: the Swiss account, debts at home, and the weeks on the throne. */
-export function scoreOf(p: { swiss: number; cash: number; weeksAsLeader: number }): number {
-  return p.swiss + Math.min(0, p.cash) + p.weeksAsLeader * SCORE_PER_WEEK_AS_LEADER;
+/** Final score: the Swiss account, debts at home, the weeks on the throne and as a comrade. */
+export function scoreOf(p: { swiss: number; cash: number; weeksAsLeader: number; weeksAsComrade?: number }): number {
+  return p.swiss + Math.min(0, p.cash) + p.weeksAsLeader * SCORE_PER_WEEK_AS_LEADER + (p.weeksAsComrade ?? 0) * SCORE_PER_WEEK_AS_COMRADE;
+}
+
+/** What the Leader's informants say about a minister: suspicion plus their hidden error. */
+export function readingOf(suspicion: number, noise: number): Reading {
+  const seen = suspicion + noise;
+  return seen >= 70 ? 'shifty' : seen >= 40 ? 'nervous' : 'calm';
 }
 /** Refusing or reporting someone you owe pays them back this much. */
 export const FAVOUR_PRICE = 150;
@@ -109,6 +119,11 @@ export interface PlayerState extends Seat {
   campWeeks: number;
   campReason: string;
   weeksAsLeader: number;
+  /** The Leader this player helped crown by really joining their coup (paid while they rule). */
+  comradeOf: string | null;
+  weeksAsComrade: number;
+  /** Hidden error in the Leader's reading of this minister (±SUSPICION_NOISE, redrawn every 4 weeks). */
+  noise: number;
   log: LedgerEntry[];
   reports: HeldReport[];
   /** Shuffled card ids still to draw, per set of desks ('army+shared'). */
@@ -249,8 +264,9 @@ export class World {
     this.totalWeeks = setup.eraYears * WEEKS_PER_YEAR;
     this.players = setup.players.map((s) => ({
       ...s, connected: true, cash: 0, swiss: 0, wires: [], skim: 0, frozenWeeks: 0, medal: null, traces: 0, suspicion: 20, campWeeks: 0, campReason: '',
-      weeksAsLeader: 0, log: [], reports: [], decks: {}, seen: {}, backing: 0, pending: [], favours: {}, files: new Set(), tapping: null,
+      weeksAsLeader: 0, comradeOf: null, weeksAsComrade: 0, noise: 0, log: [], reports: [], decks: {}, seen: {}, backing: 0, pending: [], favours: {}, files: new Set(), tapping: null,
     }));
+    for (const p of this.players) p.noise = this.drawNoise();
     for (const p of this.players) for (let i = 0; i < 3; i++) this.addReport(p, this.draw(p), 4);
     this.lines.push({ id: 'cabinet', kind: 'cabinet', members: [], name: 'CABINET LINE', messages: [{ from: 'sys', text: `The cabinet of ${this.nation} is in session.` }] });
     for (let i = 0; i < this.players.length; i++) {
@@ -259,6 +275,11 @@ export class World {
         this.lines.push({ id: `p:${a}:${b}`, kind: 'private', members: [a, b], name: '', messages: [] });
       }
     }
+  }
+
+  /** A fresh error for the Leader's reading of one minister. */
+  private drawNoise(): number {
+    return Math.round((this.rnd() * 2 - 1) * SUSPICION_NOISE);
   }
 
   // ------------------------------------------------------------ who is who
@@ -441,7 +462,11 @@ export class World {
       const order = new Map(pool.map((c) => [c.id, (p.seen[c.id] ?? 0) + this.rnd()]));
       deck = p.decks[key] = pool.map((c) => c.id).sort((a, b) => order.get(b)! - order.get(a)!);
     }
-    const id = deck.pop()!;
+    // A deck kept from an earlier post may hold shared cards seen since on another desk:
+    // take the least-seen card left (the shuffled order breaks ties).
+    let pick = deck.length - 1;
+    for (let i = deck.length - 2; i >= 0; i--) if ((p.seen[deck[i]] ?? 0) < (p.seen[deck[pick]] ?? 0)) pick = i;
+    const [id] = deck.splice(pick, 1);
     p.seen[id] = (p.seen[id] ?? 0) + 1;
     return id;
   }
@@ -572,9 +597,14 @@ export class World {
     if (this.week >= this.totalWeeks) return this.endEra();
 
     const leader = this.leader;
-    if (leader) leader.weeksAsLeader++;
+    if (leader) {
+      leader.weeksAsLeader++;
+      for (const p of this.players) if (p.comradeOf === leader.id && p.campWeeks === 0) p.weeksAsComrade++;
+    }
     if (this.week % 4 === 0) {
       this.capital++;
+      // The informants' guesses drift.
+      for (const p of this.players) p.noise = this.drawNoise();
       // Bread queues sour the real mood.
       const police = this.ministries.police;
       if (this.ministries.treasury.inflation >= 15) police.realMood = clamp(police.realMood - 2, 0, 100);
@@ -589,6 +619,7 @@ export class World {
         if (p.campWeeks === 0) {
           p.suspicion = 30;
           p.traces = 0;
+          p.noise = this.drawNoise();
           this.notice(p, 'You are back. Your old office is waiting. Smile.');
           this.notice('all', `${p.name} is back from the labour camp.`);
         }
@@ -904,7 +935,9 @@ export class World {
     const counts = (id: string) => coup.answers[id] === 'join' || (asSeen && coup.answers[id] === 'pretend');
     for (const m of this.ministers()) if (m !== plotter && counts(m.id) && m.campWeeks === 0) strength += this.powerOf(m);
     const medals = loyal.reduce((sum, m) => sum + (m.medal ? MEDAL_RANKS[m.medal.rank].defence : 0), 0);
-    return { strength, defence: 4 + loyal.length + medals + Math.round(plotter.suspicion / 20) + (this.oathWeeks > 0 ? 2 : 0) + this.guard };
+    // Pretenders bring their ministry to the Leader's side on the day (the plotter does not know).
+    const turned = asSeen ? 0 : this.ministers().filter((m) => m !== plotter && coup.answers[m.id] === 'pretend' && m.campWeeks === 0).reduce((sum, m) => sum + this.powerOf(m), 0);
+    return { strength, defence: 4 + loyal.length + medals + turned + Math.round(plotter.suspicion / 20) + (this.oathWeeks > 0 ? 2 : 0) + this.guard };
   }
 
   private invite(me: PlayerState, target?: PlayerState): string {
@@ -994,13 +1027,17 @@ export class World {
     for (const p of this.players) p.backing = 0;
     this.guard = 0;
     const mood = this.moodBonus();
-    const traitor = Object.entries(coup.answers).find(([id, a]) => a === 'pretend' && this.player(id)!.campWeeks === 0);
+    const traitors = Object.entries(coup.answers).filter(([id, a]) => a === 'pretend' && this.player(id)!.campWeeks === 0).map(([id]) => this.player(id)!);
     const joiners = Object.entries(coup.answers).filter(([, a]) => a === 'join').map(([id]) => this.player(id)!);
     const old = this.leader;
     for (const j of joiners) if (j.medal) this.loseMedal(j, `${j.name} tore off the ${this.medalTitle(j.medal)} to join the coup.`);
-    if (!traitor && strength + mood > defence && old) {
-      // The new regime does not honour the old one's medals.
-      for (const p of this.players) p.medal = null;
+    if (strength + mood > defence && old) {
+      // The new regime does not honour the old one's medals, nor the old comrades.
+      for (const p of this.players) {
+        p.medal = null;
+        p.comradeOf = null;
+      }
+      for (const j of joiners) if (j.campWeeks === 0) j.comradeOf = plotter.id;
       this.loot(old, plotter, joiners.filter((j) => j.campWeeks === 0 && j.role !== 'leader'));
       old.role = plotter.role;
       plotter.role = 'leader';
@@ -1016,11 +1053,11 @@ export class World {
       for (const c of this.coups.filter((x) => x.instigator === plotter.id)) this.dropCoup(c);
       this.notice('all', `Coup! ${plotter.name} is the new Great Leader. ${old.name} now runs ${ministryInfo(old.role as Ministry).name}. Election result: ${this.ministries.propaganda.election}%.`);
       this.secrets.push(`${plotter.name}'s coup succeeded: ${strength + mood} against ${defence}.`);
+      if (traitors.length) this.notice(plotter, `Only pretended to join your coup: ${traitors.map((t) => t.name).join(', ')}. Remember them.`);
       return;
     }
-    const why = traitor ? `${this.player(traitor[0])!.name} told the Leader everything.` : 'The palace guard held. Your tanks went home.';
-    if (traitor) {
-      const t = this.player(traitor[0])!;
+    const why = traitors.length ? `${traitors.map((t) => t.name).join(' and ')} told the Leader everything.` : 'The palace guard held. Your tanks went home.';
+    for (const t of traitors) {
       this.money(t, 200, 'reward for loyalty');
       this.suspect(t, -20);
     }
@@ -1161,7 +1198,8 @@ export class World {
       over: this.over,
       players: this.players.map((p) => ({
         id: p.id, name: p.name, role: p.role, look: p.look, connected: p.connected, test: p.test, inCamp: p.campWeeks > 0,
-        ...(leader || p.id === id ? { suspicion: p.suspicion } : {}),
+        ...(p.id === id ? { suspicion: p.suspicion } : {}),
+        ...(leader && p.role !== 'leader' ? { reading: readingOf(p.suspicion, p.noise) } : {}),
       })),
       cash: me.cash,
       swiss: me.swiss,
@@ -1176,6 +1214,7 @@ export class World {
       campWeeks: me.campWeeks,
       campReason: me.campReason,
       weeksAsLeader: me.weeksAsLeader,
+      weeksAsComrade: me.weeksAsComrade,
       log: me.log.slice(0, 20),
       reports: me.reports.map((r) => this.reportView(me, r)),
       backing: me.backing,
@@ -1206,7 +1245,7 @@ export class World {
         .map((c) => ({ coupId: c.id, instigator: c.instigator, weeks: c.weeks, pretending: c.answers[id] === 'pretend' })),
       ...(this.over ? {
         scores: this.players
-          .map((p) => ({ id: p.id, name: p.name, swiss: p.swiss, cash: p.cash, weeksAsLeader: p.weeksAsLeader, score: scoreOf(p) }))
+          .map((p) => ({ id: p.id, name: p.name, swiss: p.swiss, cash: p.cash, weeksAsLeader: p.weeksAsLeader, weeksAsComrade: p.weeksAsComrade, score: scoreOf(p) }))
           .sort((a, b) => b.score - a.score),
         secrets: this.secrets,
         decreeLog: this.decreeLog,

@@ -1,4 +1,4 @@
-import { MINISTRY_POSTS, SCORE_PER_WEEK_AS_LEADER, ministryInfo, type Ministry, type Post, type Role } from '@cabinet/shared';
+import { MINISTRY_POSTS, SCORE_PER_WEEK_AS_COMRADE, SCORE_PER_WEEK_AS_LEADER, ministryInfo, type Ministry, type Post, type Role } from '@cabinet/shared';
 
 /**
  * The sealed orders every player finds on their desk: who you are, how to win, what your
@@ -32,7 +32,7 @@ export function briefingFor(role: Role): Briefing {
       left: [
         ['YOUR GOAL', `Stay in power. Every week on the throne is worth ${SCORE_PER_WEEK_AS_LEADER} points, plus your Swiss account. Everyone else wants your chair.`],
         ['YOUR POWER', 'The red seal holds your political capital. AUDIT a minister with 4+ traces: off to the camp, and you take a third of their money. PURGE the dangerous. FREEZE a corrupt Swiss account.'],
-        ['YOUR EYES', "You see every minister's suspicion. Rumours of 'parties' reach your telephone. Some ministers will report plots to you; reward them."],
+        ['YOUR EYES', "Informants say who looks CALM, NERVOUS or SHIFTY, often wrongly. Rumours of 'parties' reach your phone. Listen to who reports plots."],
       ],
       right: [
         ['BEWARE', 'A successful coup loots the palace: all the cash in your safe and a quarter of your Swiss account. Repeating an order soon costs double. A loyalty oath adds to your defence for a while.'],
@@ -49,7 +49,7 @@ export function briefingFor(role: Role): Briefing {
     title: `TO THE ${info.title.toUpperCase()}`,
     left: [
       ['YOUR GOAL', `Get rich, or take the throne. Score: your Swiss account + ${SCORE_PER_WEEK_AS_LEADER} for each week you rule.`],
-      ['HOW TO RULE', `Plot a coup in the DRAWER: invite ministers, start the 6-week countdown. You bring ${info.brings} (+${info.power}). If it works, those who joined share the Leader's money. Anyone may pretend to join, or report you.`],
+      ['HOW TO RULE', `Plot a coup in the DRAWER: invite ministers, count down 6 weeks. You bring ${info.brings} (+${info.power}). Win: joiners share the loot and earn ${SCORE_PER_WEEK_AS_COMRADE} a week. Pretenders fight for the Leader.`],
       ['DANGERS', 'Shady deals leave TRACES: with 4+ an audit sends you to the labour camp and takes a third of your cash. At 85% SUSPICION you are purged.'],
     ],
     right: [

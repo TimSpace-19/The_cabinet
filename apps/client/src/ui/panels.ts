@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BANK_NAME, DECREE_LETTERS, DIRTY_DEALS, MANAGEMENT, MAX_DECREES, MEDAL_LETTERS, MEDAL_RANKS, ORDERS, DECREE_WEEKS, SKIM_LEVELS, WIRE_FEE, scoreOf, ministryInfo, type Action, type Ministry, type OtherPlayer, type Post } from '@cabinet/shared';
+import { BANK_NAME, SCORE_PER_WEEK_AS_COMRADE, DECREE_LETTERS, DIRTY_DEALS, MANAGEMENT, MAX_DECREES, MEDAL_LETTERS, MEDAL_RANKS, ORDERS, DECREE_WEEKS, SKIM_LEVELS, WIRE_FEE, scoreOf, ministryInfo, type Action, type Ministry, type OtherPlayer, type Post } from '@cabinet/shared';
 import { shortDateLabel } from '../game/calendar';
 import { briefingFor } from '../game/briefing';
 import type { Game } from '../game/game';
@@ -123,9 +123,9 @@ export function phonePanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
       s.text(x + 8, top + 28, `${from} invites you to a birthday party. Everyone knows what kind of party.${bound}`, { wrap: w - 16, c: bound ? 'plum' : 'ink' });
       const no = inv.favour === 'owes' ? ' -150 to ' + from + '.' : '';
       const answers = [
-        ['JOIN', 'Bring your ministry. Win: share the loot.', 'join'],
+        ['JOIN', `Win: share the loot, +${SCORE_PER_WEEK_AS_COMRADE} a week.`, 'join'],
         ['REFUSE', `You are busy that day.${no}`, 'refuse'],
-        ['PRETEND', 'Say yes. Do not come. The coup fails.', 'pretend'],
+        ['PRETEND', 'Say yes, stay home. +200 if it fails.', 'pretend'],
         ['REPORT', `Tell the Leader now. +200.${no}`, 'report'],
       ] as const;
       answers.forEach(([title, sub, answer], i) => {
@@ -387,6 +387,7 @@ export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
     right.row('Your post', leader ? 'Great Leader' : ministryInfo(g.myMinistry).name);
     right.row('Cash · Swiss account', `${n(v.cash)} · ${n(v.swiss)}${v.frozenWeeks ? ' (frozen)' : ''}`, v.cash < 0);
     right.row('Score so far', `${n(scoreOf(v))} · ruled ${v.weeksAsLeader} wk`);
+    if (v.weeksAsComrade) right.row('Comrade of the revolution', `${v.weeksAsComrade} wk · ${n(v.weeksAsComrade * SCORE_PER_WEEK_AS_COMRADE)}`);
     if (leader) {
       right.row('Days in power', String(v.weeksAsLeader * 7));
       right.row('Political capital', String(v.capital ?? 0));
@@ -406,7 +407,7 @@ export function statsPanel(scene: Phaser.Scene, g: Game, onClose: Close): Sheet 
       const tagsFor = (short: boolean) => [
         p.inCamp ? (short ? 'camp' : 'in the camp') : '',
         medalOf(p.id) ? `${MEDAL_RANKS[medalOf(p.id)!.rank].name.toLowerCase()} medal` : '',
-        leader && p.suspicion !== undefined && p.role !== 'leader' ? (short ? `susp. ${p.suspicion}%` : `suspicion ${p.suspicion}%`) : '',
+        leader && p.reading ? (short ? p.reading : `looks ${p.reading}`) : '',
         v.favours[p.id] === 'forced' ? 'blackmailed' : v.favours[p.id] ? 'owes you' : '',
         v.files.includes(p.id) ? 'file' : '',
         a === 'joins' ? 'in your coup' : a === 'refused' ? 'refused' : '',
@@ -436,13 +437,13 @@ export function capitalPanel(scene: Phaser.Scene, g: Game, onClose: Close): Shee
     s.rule(26);
     const hint = s.text(12, 34, 'Capital grows by 1 every 4 weeks. An order repeated within 12 weeks costs double: the paranoia tax.', { c: 'iron', wrap: s.w - 24 });
     let y = Math.round(34 + hint.height + 4);
-    // Every minister's suspicion: only the Leader sees this.
+    // The informants' guess at every minister's suspicion: only the Leader hears it, and it can be wrong.
     const ministers = v.players.filter((p) => p.role !== 'leader');
-    s.text(12, y, 'SUSPICION:', { c: 'iron' });
-    let sx = 100;
+    s.text(12, y, 'INFORMANTS SAY:', { c: 'iron' });
+    let sx = 12 + textWidth('INFORMANTS SAY:') + 10;
     for (const p of ministers) {
-      const t = `${p.name} ${p.suspicion ?? '?'}%${p.inCamp ? ' (CAMP)' : ''}`;
-      s.text(sx, y, t, { c: (p.suspicion ?? 0) >= 60 ? 'red' : 'ink' });
+      const t = `${p.name} ${(p.reading ?? '?').toUpperCase()}${p.inCamp ? ' (CAMP)' : ''}`;
+      s.text(sx, y, t, { c: p.reading === 'shifty' ? 'red' : 'ink' });
       sx += textWidth(t) + 14;
     }
     y += 20;

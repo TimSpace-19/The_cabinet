@@ -284,7 +284,7 @@ the capital spent. They chose: medals **bind the minister to the Leader**, **thr
 - The bot Leader sometimes gives a bronze to the least suspicious minister.
 - Tests: `packages/shared/test/medals.test.ts` (6).
 
-Next: milestone 7, playtest with friends. Ask before starting.
+Next: milestone 7, playtest with friends (or more fixes from the third review). Ask before starting.
 
 Agreed with the user (29 Nov):
 - Window: dawn, day, dusk and night, **one full day per game month** (about 22 s); seasons
@@ -327,13 +327,38 @@ Agreed with the user (29 Nov):
   `robots.txt`, `sitemap.xml`. All carry the Render address; change them if it moves.
 - Still to do by the user: Google Search Console (add the address, verify, send the sitemap).
 
-## Skin colour for the Leader (29 Nov; not committed yet)
+## Skin colour for the Leader (29 Nov)
 
-- New portrait part **SKIN** (first row of form 146-C): light, medium, brown, dark, shadow
-  (the old charcoal silhouette). Four new palette colours `skinLight`, `skinMid`,
+- New portrait part **SKIN** (first row of form 146-C): light, medium, brown, dark
+  (the old charcoal silhouette was tried as a fifth choice and removed). Four new palette colours `skinLight`, `skinMid`,
   `skinBrown`, `skinDark` (set B on a test screen, chosen over palette-only colours).
 - Faces now have **eyes** and a nose shadow (the user chose eyes); glasses cover the eyes.
 - New players start with `medium`; RANDOM FACE also picks a skin.
+
+## Coup incentives and the Leader's paranoia (third review, 29 Nov; not committed yet)
+
+Spec: `docs/superpowers/specs/2026-11-29-coup-incentives-design.md`; plan:
+`docs/superpowers/plans/2026-11-29-coup-incentives.md`. The third review asked "what is
+boring"; it found nine points, ranked worst first. The user chose to fix the first two now:
+- **Pretenders change sides** instead of sinking the coup: their coup power goes to the
+  Leader's defence (the plotter still sees them as joiners). A failed coup pays **every**
+  pretender +200 and suspicion -20; a successful one pays them nothing, and the new Leader is
+  told privately who pretended.
+- **Comrades of the revolution**: real joiners of a winning coup earn **25 a week**
+  (`SCORE_PER_WEEK_AS_COMRADE`, in `scoreOf`) while that Leader rules, not in the camp; it
+  ends when the Leader falls. Shown in the wall chart (YOU) and the results.
+- **The Leader sees words, not numbers**: CALM (<40) / NERVOUS (40-69) / SHIFTY (70+) from
+  suspicion plus a hidden ±15 (`SUSPICION_NOISE`, `readingOf`), redrawn every 4 weeks and on
+  return from the camp. Capital panel ("INFORMANTS SAY"), wall chart cabinet list. Ministers
+  still see their own exact suspicion; test players still use the true numbers.
+- Texts updated: invitation buttons, sealed orders, lobby rules, results line.
+- Deck fix found by the 10-year simulation: with more successful coups, a player could return
+  to an old deck holding shared cards seen elsewhere (a card 3 times). `draw` now takes the
+  least-seen card left in the deck.
+- Tests: `packages/shared/test/incentives.test.ts` (10); 216 in all pass.
+- Still open from the third review: camp players have nothing to do (3, = idea F), numbers
+  that change no rule (4), the deck used up in one game (5), passive skim (6), the idle
+  Leader (7), no public moment (8), small pacing points (9).
 
 ## Setup on the Windows PC (28 Nov 2026)
 

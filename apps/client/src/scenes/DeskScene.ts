@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { MINISTRY_POSTS, type Ministry } from '@cabinet/shared';
+import { MINISTRY_POSTS, SCORE_PER_WEEK_AS_COMRADE, SCORE_PER_WEEK_AS_LEADER, type Ministry } from '@cabinet/shared';
 import { VIEW_H, VIEW_W } from '../config';
 import { paintTexture } from '../art/painter';
 import { hex } from '../art/palette';
@@ -369,7 +369,7 @@ export class DeskScene extends Phaser.Scene {
       c.add(O.label(this, { x: 262, y, s: `${sc.weeksAsLeader} WK`, c: col, align: 'right' }));
       c.add(O.label(this, { x: 330, y, s: sc.score.toLocaleString('en'), c: col, align: 'right' }));
     });
-    c.add(O.label(this, { x: 24, y: 210, s: wrap(`Score = Swiss account + ${50} for every week as Great Leader (debts at home count against you). * = you.`, 300), c: 'stone' }));
+    c.add(O.label(this, { x: 24, y: 210, s: wrap(`Score = Swiss account + ${SCORE_PER_WEEK_AS_LEADER} for every week as Great Leader + ${SCORE_PER_WEEK_AS_COMRADE} for every week as a comrade of the revolution (debts at home count against you). * = you.`, 300), c: 'stone' }));
     c.add(O.label(this, { x: 356, y: 64, s: 'SECRETS OF THE ERA', role: 'heading', c: 'paper' }));
     const secrets = v.secrets?.length ? v.secrets.slice(-12) : ['Nobody betrayed anybody. Suspicious.'];
     c.add(O.label(this, { x: 340, y: 84, s: secrets.map((t) => wrap(t, 280)).join('\n'), c: 'paperShade' }));
