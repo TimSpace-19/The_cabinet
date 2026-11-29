@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '../config';
 import { label } from '../art/objects';
 import { paintTexture } from '../art/painter';
-import { CAPS, FACES, FIGURE_H, FIGURE_W, GLASSES, HAIRS, MEDALS, SASHES, UNIFORMS, drawLeader, type LeaderLook } from '../art/leader';
+import { SKINS, CAPS, FACES, FIGURE_H, FIGURE_W, GLASSES, HAIRS, MEDALS, SASHES, UNIFORMS, drawLeader, type LeaderLook } from '../art/leader';
 
 /**
  * Test screen for the Leader portrait (open with ?portraits): ten finished Leaders in golden
@@ -10,21 +10,21 @@ import { CAPS, FACES, FIGURE_H, FIGURE_W, GLASSES, HAIRS, MEDALS, SASHES, UNIFOR
  */
 
 const CURATED: LeaderLook[] = [
-  { cap: 'peaked', hair: 'short', face: 'brush', glasses: 'none', uniform: 'ink', sash: 'red', medals: 'few' },
-  { cap: 'crown', hair: 'bald', face: 'beard', glasses: 'none', uniform: 'velvet', sash: 'gold', medals: 'absurd' },
-  { cap: 'beret', hair: 'short', face: 'beard', glasses: 'aviator', uniform: 'olive', sash: 'none', medals: 'none' },
-  { cap: 'plume', hair: 'slick', face: 'handlebar', glasses: 'none', uniform: 'paper', sash: 'red', medals: 'many' },
-  { cap: 'none', hair: 'pompadour', face: 'thin', glasses: 'round', uniform: 'steel', sash: 'gold', medals: 'few' },
-  { cap: 'peaked', hair: 'bald', face: 'none', glasses: 'aviator', uniform: 'olive', sash: 'steel', medals: 'many' },
-  { cap: 'none', hair: 'slick', face: 'brush', glasses: 'none', uniform: 'paper', sash: 'red', medals: 'absurd' },
-  { cap: 'crown', hair: 'pompadour', face: 'handlebar', glasses: 'round', uniform: 'ink', sash: 'gold', medals: 'many' },
-  { cap: 'beret', hair: 'bald', face: 'thin', glasses: 'none', uniform: 'velvet', sash: 'none', medals: 'few' },
-  { cap: 'none', hair: 'bald', face: 'none', glasses: 'none', uniform: 'steel', sash: 'none', medals: 'none' },
+  { skin: 'light', cap: 'peaked', hair: 'short', face: 'brush', glasses: 'none', uniform: 'ink', sash: 'red', medals: 'few' },
+  { skin: 'dark', cap: 'crown', hair: 'bald', face: 'beard', glasses: 'none', uniform: 'velvet', sash: 'gold', medals: 'absurd' },
+  { skin: 'medium', cap: 'beret', hair: 'short', face: 'beard', glasses: 'aviator', uniform: 'olive', sash: 'none', medals: 'none' },
+  { skin: 'brown', cap: 'plume', hair: 'slick', face: 'handlebar', glasses: 'none', uniform: 'paper', sash: 'red', medals: 'many' },
+  { skin: 'light', cap: 'none', hair: 'pompadour', face: 'thin', glasses: 'round', uniform: 'steel', sash: 'gold', medals: 'few' },
+  { skin: 'shadow', cap: 'peaked', hair: 'bald', face: 'none', glasses: 'aviator', uniform: 'olive', sash: 'steel', medals: 'many' },
+  { skin: 'medium', cap: 'none', hair: 'slick', face: 'brush', glasses: 'none', uniform: 'paper', sash: 'red', medals: 'absurd' },
+  { skin: 'dark', cap: 'crown', hair: 'pompadour', face: 'handlebar', glasses: 'round', uniform: 'ink', sash: 'gold', medals: 'many' },
+  { skin: 'brown', cap: 'beret', hair: 'bald', face: 'thin', glasses: 'none', uniform: 'velvet', sash: 'none', medals: 'few' },
+  { skin: 'light', cap: 'none', hair: 'bald', face: 'none', glasses: 'none', uniform: 'steel', sash: 'none', medals: 'none' },
 ];
 
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 const randomLook = (): LeaderLook => ({
-  cap: pick(CAPS), hair: pick(HAIRS), face: pick(FACES), glasses: pick(GLASSES), uniform: pick(UNIFORMS), sash: pick(SASHES), medals: pick(MEDALS),
+  skin: pick(SKINS), cap: pick(CAPS), hair: pick(HAIRS), face: pick(FACES), glasses: pick(GLASSES), uniform: pick(UNIFORMS), sash: pick(SASHES), medals: pick(MEDALS),
 });
 
 export class PortraitTestScene extends Phaser.Scene {

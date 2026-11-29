@@ -14,7 +14,7 @@ everything from the first session, including the exact milestone-3 rules from th
   recorder, money press, typewriter) and the Great Leader's golden desk (mirror, medal board,
   decree book, political capital seal). Hover lifts an object and shows its name; a click shows
   a placeholder message. Keys 1–4 switch ministry, L shows the Leader's desk.
-- **Visual pass** (b5bb5b9): sharp pixel text (`src/ui/pixelText.ts`), muted 18-colour palette,
+- **Visual pass** (b5bb5b9): sharp pixel text (`src/ui/pixelText.ts`), muted palette (18 colours, 22 since the skin colours),
   every object redrawn with bevelled panels, paper grain and hatching.
 - The first clickable HTML draft (`draft/index.html`) shows the intended behaviour of every
   object; milestone 3 rebuilt it in the real game.
@@ -61,7 +61,7 @@ everything from the first session, including the exact milestone-3 rules from th
   muted colours), without copying it. Desk **layout stays as it is**.
 - Font: **Jersey 10 at 20 px** everywhere, always via `pixelText`/`label` (never Phaser text).
   Body and labels +1 pixel letter spacing, headings and stamps +3. Size 40 only for posters.
-- Palette: the muted 18 colours in `src/art/palette.ts` (approved).
+- Palette: the muted 18 colours in `src/art/palette.ts` (approved), plus four skin colours (29 Nov).
 - Reports: **click to open, then click a stamp**, with a stamp animation (stamp comes down,
   screen shakes, crooked ink mark). No drag and drop.
 - Panel styles (chosen on a test screen, 28 Nov): **reports = style C** (paper on the desk,
@@ -326,6 +326,14 @@ Agreed with the user (29 Nov):
   details (schema.org), a hidden text about the game for crawlers, `manifest.webmanifest`,
   `robots.txt`, `sitemap.xml`. All carry the Render address; change them if it moves.
 - Still to do by the user: Google Search Console (add the address, verify, send the sitemap).
+
+## Skin colour for the Leader (29 Nov; not committed yet)
+
+- New portrait part **SKIN** (first row of form 146-C): light, medium, brown, dark, shadow
+  (the old charcoal silhouette). Four new palette colours `skinLight`, `skinMid`,
+  `skinBrown`, `skinDark` (set B on a test screen, chosen over palette-only colours).
+- Faces now have **eyes** and a nose shadow (the user chose eyes); glasses cover the eyes.
+- New players start with `medium`; RANDOM FACE also picks a skin.
 
 ## Setup on the Windows PC (28 Nov 2026)
 

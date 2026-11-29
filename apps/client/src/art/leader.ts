@@ -1,24 +1,33 @@
 import type { LeaderLook } from '@cabinet/shared';
 import type { Painter } from './painter';
-import type { Colour } from './palette';
+import { RAMP, type Colour } from './palette';
 
 /**
  * The Great Leader's face, as each player designs it in the lobby. It is drawn wherever the
- * current Leader appears (portraits, mirror, lobby). Faces stay dark silhouettes: the look
- * comes from the outline (cap, hair, beard) and from the uniform, sash, glasses and medals.
+ * current Leader appears (portraits, mirror, lobby). The look comes from the skin colour, the
+ * outline (cap, hair, beard) and the uniform, sash, glasses and medals.
  */
 
-export { CAPS, DEFAULT_LOOK, FACES, GLASSES, HAIRS, MEDALS, SASHES, UNIFORMS, type LeaderLook } from '@cabinet/shared';
+export { SKINS, CAPS, DEFAULT_LOOK, FACES, GLASSES, HAIRS, MEDALS, SASHES, UNIFORMS, type LeaderLook } from '@cabinet/shared';
 
 /** Width and height of the figure in pixels. */
 export const FIGURE_W = 56;
 export const FIGURE_H = 72;
 
-const SKIN: Colour = 'charcoal';
 const HAIR: Colour = 'ink';
+
+/** Skin colour of each choice; 'shadow' is the dark silhouette of the first portraits. */
+const SKIN_COLOURS: Record<LeaderLook['skin'], Colour> = {
+  light: 'skinLight',
+  medium: 'skinMid',
+  brown: 'skinBrown',
+  dark: 'skinDark',
+  shadow: 'charcoal',
+};
 
 /** Draws the Leader into the 56 × 72 box at (x, y). */
 export function drawLeader(p: Painter, x: number, y: number, look: LeaderLook): void {
+  const SKIN = SKIN_COLOURS[look.skin];
   const X = (n: number) => x + n;
   const Y = (n: number) => y + n;
   const uni: Colour = look.uniform;
@@ -35,6 +44,8 @@ export function drawLeader(p: Painter, x: number, y: number, look: LeaderLook): 
   // Neck and head.
   p.rect(X(23), Y(35), 10, 7, SKIN);
   p.ellipse(X(28), Y(25), 12, 14, SKIN);
+  // Eyes and a nose shadow (glasses, drawn later, cover the eyes).
+  p.rect(X(21), Y(23), 3, 2, 'ink').rect(X(32), Y(23), 3, 2, 'ink').rect(X(27), Y(26), 2, 2, RAMP[SKIN].dark);
 
   // Hair: changes the outline of the head.
   if (look.hair === 'short') p.rect(X(17), Y(12), 22, 5, HAIR).rect(X(15), Y(16), 3, 8, HAIR).rect(X(38), Y(16), 3, 8, HAIR);

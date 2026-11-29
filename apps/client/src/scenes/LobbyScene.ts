@@ -385,7 +385,7 @@ export class LobbyScene extends Phaser.Scene {
 
     // One row per part: < option >.
     LOOK_PARTS.forEach((part, i) => {
-      const y = 58 + i * 26;
+      const y = 58 + i * 24;
       const options = part.options as readonly string[];
       const current = this.look[part.key];
       const idx = options.indexOf(current);

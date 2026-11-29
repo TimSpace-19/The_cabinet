@@ -1,6 +1,6 @@
 /**
  * The one palette every sprite uses: muted bureaucracy, with red and gold kept strong for
- * the regime. Keeping to these 18 colours is what makes code-drawn and later hand-drawn
+ * the regime. Keeping to these 22 colours is what makes code-drawn and later hand-drawn
  * art look like the same game.
  */
 export const PALETTE = {
@@ -26,6 +26,11 @@ export const PALETTE = {
   velvet: '#5e2128',
   gold: '#c9a24a',
   goldDark: '#7d6230',
+  // Skin colours for the Leader's portrait (chosen on a test screen, 29 Nov)
+  skinLight: '#c9a68a',
+  skinMid: '#a77b5e',
+  skinBrown: '#7a543f',
+  skinDark: '#4f3529',
 } as const;
 
 export type Colour = keyof typeof PALETTE;
@@ -63,4 +68,8 @@ export const RAMP: Record<Colour, { light: Colour; dark: Colour }> = {
   velvet: { light: 'red', dark: 'ink' },
   gold: { light: 'paper', dark: 'goldDark' },
   goldDark: { light: 'gold', dark: 'deskDark' },
+  skinLight: { light: 'paperShade', dark: 'skinMid' },
+  skinMid: { light: 'skinLight', dark: 'skinBrown' },
+  skinBrown: { light: 'skinMid', dark: 'skinDark' },
+  skinDark: { light: 'skinBrown', dark: 'ink' },
 };
